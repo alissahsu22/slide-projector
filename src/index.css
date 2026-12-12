@@ -1205,58 +1205,34 @@ canvas {
   z-index: 40;
   display: grid;
   place-items: center;
-  padding: 1.25rem;
-  /* A warm pool of projector light in the middle, falling off to the void. */
-  background: radial-gradient(
-    ellipse 60% 55% at 50% 50%,
-    rgba(232, 197, 107, 0.09) 0%,
-    rgba(20, 15, 10, 0.62) 45%,
-    rgba(6, 5, 4, 0.95) 100%
-  );
-  /* No fade-in: the boot screen in index.html already shows this vignette, so
-     fading from transparent would flash the bare scene through it. */
+  padding: 1.5rem;
+  background: rgba(12, 9, 6, 0.6);
+  /* No fade-in: the boot screen in index.html is already dark, so fading from
+     transparent would flash the bare scene through it. */
   backdrop-filter: blur(8px);
+  transition: opacity 0.45s ease;
 }
 
-/* Faint scanlines so the title screen reads as projected, not printed. */
-.intro::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+.intro.is-leaving {
+  opacity: 0;
   pointer-events: none;
-  background: repeating-linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 0.07) 0,
-    rgba(0, 0, 0, 0.07) 1px,
-    transparent 1px,
-    transparent 3px
-  );
-  mix-blend-mode: multiply;
 }
 
-.intro-card {
-  --corner: rgba(232, 197, 107, 0.75);
-  position: relative;
-  z-index: 1;
-  width: min(36rem, 100%);
+.intro-content {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1.1rem;
-  padding: 2.75rem 2.25rem 2.25rem;
+  max-width: 100%;
   text-align: center;
-  /* Viewfinder corners, drawn in the same 3px weight as the HUD borders. */
-  background:
-    linear-gradient(var(--corner), var(--corner)) top left / 1.5rem 3px,
-    linear-gradient(var(--corner), var(--corner)) top left / 3px 1.5rem,
-    linear-gradient(var(--corner), var(--corner)) top right / 1.5rem 3px,
-    linear-gradient(var(--corner), var(--corner)) top right / 3px 1.5rem,
-    linear-gradient(var(--corner), var(--corner)) bottom left / 1.5rem 3px,
-    linear-gradient(var(--corner), var(--corner)) bottom left / 3px 1.5rem,
-    linear-gradient(var(--corner), var(--corner)) bottom right / 1.5rem 3px,
-    linear-gradient(var(--corner), var(--corner)) bottom right / 3px 1.5rem;
-  background-repeat: no-repeat;
   animation: intro-rise 0.9s 0.15s ease both;
+}
+
+/* The dialog holds focus on arrival so the button's ring stays hidden until
+   someone tabs; it must not pick up the global focus ring itself. */
+.intro-content:focus,
+.intro-content:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 @keyframes intro-rise {
@@ -1266,92 +1242,136 @@ canvas {
   }
 }
 
-.intro-eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-  margin: 0;
-  font-family: var(--pixel);
-  font-size: var(--machine-md);
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--gold);
-  text-shadow: var(--hud-glow);
-  text-wrap: balance;
-}
-
-.intro-eyebrow::before,
-.intro-eyebrow::after {
-  content: "";
-  width: 1.75rem;
-  height: 2px;
-  background: currentColor;
-  opacity: 0.6;
-}
-
 .intro-title {
   margin: 0;
   font-family: var(--pixel);
-  /* Display size: the one deliberate exception to the scale. */
-  font-size: clamp(2.6rem, 8vw, 4.4rem);
-  font-weight: 400;
-  letter-spacing: var(--track-machine);
-  line-height: 1.05;
+  font-weight: 700;
+  /* Pixelify draws on an 11px grid: 88px puts every font pixel on exactly 8
+     screen pixels, so the strokes stay even instead of lumpy. Eased down only
+     where one line would not otherwise fit. */
+  font-size: min(88px, 10.5vw);
+  line-height: 1;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--paper);
-  text-wrap: balance;
-  text-shadow:
-    0 0 18px rgba(232, 197, 107, 0.35),
-    var(--hud-glow);
+  white-space: nowrap;
+  color: #f6eedf;
+  /* Lifts the type off the brightest parts of the room without a box. */
+  text-shadow: 0 2px 28px rgba(0, 0, 0, 0.45);
 }
 
 .intro-lead {
-  margin: 0;
-  max-width: 30rem;
-  text-wrap: balance;
+  margin: 24px 0 0;
   font-family: var(--readable);
-  font-size: var(--text-lg);
-  line-height: 1.5;
-  color: var(--paper);
-  opacity: 0.88;
+  font-size: 24px;
+  line-height: 1.4;
+  color: #e2d6c1;
+  text-wrap: balance;
+  text-shadow: 0 1px 18px rgba(0, 0, 0, 0.5);
 }
 
-.intro-enter {
-  margin-top: 0.75rem;
-  min-height: 3rem;
-  padding: 0.7rem 1.75rem;
-  font-size: var(--machine-md);
-  box-shadow: 0 0 22px rgba(168, 123, 60, 0.45);
-}
-
-.intro-hint {
-  margin: 0;
+.intro-start {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  height: 60px;
+  margin-top: 48px;
+  padding: 0 32px;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: none;
+  background: #d9b67a;
+  color: #1a130c;
   font-family: var(--pixel);
-  font-size: var(--machine-sm);
-  letter-spacing: 0.14em;
+  /* 16.5px keeps Pixelify's pixels whole on retina screens. */
+  font-size: 16.5px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--paper);
-  opacity: 0.8;
-  animation: intro-blink 1.6s 1.2s steps(2, jump-none) infinite;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
-/* The blink dims the line but never below legible. */
-@keyframes intro-blink {
-  50% {
-    opacity: 0.55;
+.intro-start::before {
+  content: "";
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #c2412d;
+}
+
+.intro-start:hover {
+  background: #e3c48d;
+}
+
+/* A ring that hugs the button, with no dark gap between them. */
+.intro-start:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px #f6eedf;
+}
+
+.intro-look {
+  margin-top: 22px;
+  font-family: var(--readable);
+  font-size: 18px;
+  color: #bfb29b;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+  transition: color 0.15s ease;
+}
+
+.intro-look:hover {
+  color: #f3e9d7;
+}
+
+.intro-look:focus-visible {
+  outline: none;
+  color: #f3e9d7;
+  text-decoration-thickness: 2px;
+}
+
+@media (max-width: 599.98px) {
+  .intro {
+    padding: 1.5rem 28px;
   }
-}
 
-/* A key hint means nothing without a keyboard. */
-@media (pointer: coarse) {
-  .intro-hint {
-    display: none;
+  .intro-content {
+    width: 100%;
   }
-}
 
-@media (max-width: 640px) {
-  .intro-card {
-    padding: 2.25rem 1.4rem 1.9rem;
+  .intro-title {
+    /* 5 screen pixels per font pixel. */
+    font-size: 55px;
+    white-space: normal;
+  }
+
+  /* Always "MAKE A" / "TAPE." on a phone. */
+  .intro-title-end {
+    display: block;
+  }
+
+  .intro-lead {
+    margin-top: 20px;
+    font-size: 19px;
+  }
+
+  .intro-start {
+    width: 100%;
+    height: 56px;
+    margin-top: 40px;
+    font-size: 16.5px;
+  }
+
+  /* A 44px tap target; the text still sits 12px under the button's box. */
+  .intro-look {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 12px;
+    padding: 0 12px;
+    font-size: 17px;
   }
 }
 
@@ -1668,9 +1688,9 @@ canvas {
 
 @media (prefers-reduced-motion: reduce) {
   .intro,
-  .intro-card,
-  .intro-hint {
+  .intro-content {
     animation: none;
+    transition: none;
   }
 }
 
