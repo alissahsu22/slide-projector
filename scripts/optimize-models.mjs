@@ -22,7 +22,6 @@ const OUT_DIR = join(ROOT, 'public', 'models');
 const MODELS = [
   { file: 'projector.glb', textureSize: 1024 },
   { file: 'bed.glb', textureSize: 512 },
-  { file: 'carpet.glb', textureSize: 512 },
   { file: 'plush_unicorn.glb', textureSize: 512 },
   { file: 'old_door.glb', textureSize: 512 },
   { file: 'curtains.glb', textureSize: 512 },

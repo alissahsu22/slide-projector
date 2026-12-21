@@ -1,5 +1,6 @@
 // Compress a folder of source photographs into the WebP set served from
-// public/photos/<id>/. Full slides stay at 1920 on the long edge; film-window
+// public/photos/<id>/. Full slides are 1600 on the long edge (the canvas caps
+// its pixel ratio at 1.6, so a slide never draws more than that); film-window
 // thumbs are 320. Re-run after dropping a new tape in.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
@@ -7,9 +8,9 @@ import { extname, join, resolve } from 'node:path';
 
 const IMAGE_EXT = new Set(['.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff']);
 
-const FULL_EDGE = 1920;
+const FULL_EDGE = 1600;
 const THUMB_EDGE = 320;
-const FULL_QUALITY = 72;
+const FULL_QUALITY = 75;
 const THUMB_QUALITY = 70;
 
 const srcDir = resolve(process.argv[2] ?? '');

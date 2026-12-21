@@ -1,5 +1,5 @@
 import { useProgress } from '@react-three/drei';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   changeSlide,
   requestEject,
@@ -29,10 +29,10 @@ import { isPanelOpen } from './ui/aboutState';
 import { HelpPanel } from './ui/HelpPanel';
 import { focusRoom, ROOM_ID } from './ui/roomFocus';
 import { PlaybackControls } from './ui/PlaybackControls';
-import { PlayButton } from './ui/PlayButton';
-import { isPlayButtonFocused } from './ui/playTarget';
+import { AddTapeKey, TapeActions } from './ui/TapeActions';
+import { isTapeActionActive } from './ui/playTarget';
 import { Overlay } from './ui/Overlay';
-import { isWebGLFailed, setSceneLoading } from './ui/sceneStatus';
+import { isWebGLFailed, setSceneLoading, useSceneReady, useWebGLFailed } from './ui/sceneStatus';
 import { preloadSoundFiles, unlockAudio } from './audio/sounds';
 import { startMusic } from './audio/music';
 
@@ -47,59 +47,56 @@ const EditMagazineModal = lazy(() =>
 );
 
 const CRATE_IDLE_MS = 5000;
+/** Longest the loading cover waits on stragglers once the room's models are in. */
+const LOADER_MAX_TAIL_MS = 2500;
 
 /**
- * Drei's Loader follows every DefaultLoadingManager batch, so the bar comes
- * back when nested models or textures start after the first wave. It also sits
- * at z-index 1000 and keeps intercepting clicks for 300ms after it fades —
- * which is why the name field looked loaded, then dead, then loading again.
- * Show it once, and never over the intro gate.
+ * Covers the room while it assembles, so nobody watches a half-built room (bare
+ * walls, no crate) appear piece by piece. It has the boot screen's lamplit
+ * look, so the page goes boot screen → this → the room with no black gap.
+ *
+ * Shown once: drei's progress comes back for later asset waves (photos), and
+ * those must not bring the cover back. It also never sits over the intro gate,
+ * which covers first visits itself.
  */
 function SceneLoader() {
   const gated = useExperience((s) => !s.entered);
   const { active, progress } = useProgress();
-  const returning = useRef(Boolean(getState().entered));
-  const finished = useRef(false);
-  const [show, setShow] = useState(false);
+  const ready = useSceneReady();
+  const webglFailed = useWebGLFailed();
+  const [phase, setPhase] = useState<'on' | 'leaving' | 'off'>('on');
 
   useEffect(() => {
-    if (gated || finished.current) {
-      setShow(false);
+    if (phase !== 'on') return;
+    if (webglFailed) {
+      setPhase('off');
       return;
     }
-    if (active) {
-      setShow(true);
-      return;
-    }
-    if (show) {
-      const hide = window.setTimeout(() => {
-        finished.current = true;
-        setShow(false);
-      }, 300);
-      return () => window.clearTimeout(hide);
-    }
-    // First visit already loaded behind the name gate — don't wait for a
-    // second asset wave. Returning visits need a beat for the canvas to start.
-    if (!returning.current) {
-      finished.current = true;
-      return;
-    }
-    const settle = window.setTimeout(() => {
-      finished.current = true;
-    }, 800);
-    return () => window.clearTimeout(settle);
-  }, [active, gated, show]);
+    if (!ready) return;
+    // Wait out the tail of the first asset wave, but not forever: photo
+    // thumbnails also count as loading and shouldn't hold the room hostage.
+    const id = window.setTimeout(() => setPhase('leaving'), active ? LOADER_MAX_TAIL_MS : 150);
+    return () => window.clearTimeout(id);
+  }, [phase, ready, active, webglFailed]);
 
   useEffect(() => {
-    setSceneLoading(!gated && show);
+    if (phase !== 'leaving') return;
+    const id = window.setTimeout(() => setPhase('off'), 450);
+    return () => window.clearTimeout(id);
+  }, [phase]);
+
+  useEffect(() => {
+    setSceneLoading(!gated && phase === 'on');
     return () => setSceneLoading(false);
-  }, [gated, show]);
+  }, [gated, phase]);
 
-  if (gated || !show) return null;
+  if (gated || phase === 'off') return null;
   return (
-    <div className="scene-loader" role="status" aria-live="polite">
-      <p>Opening the room</p>
-      <p className="scene-loader-pct">{Math.round(progress)}%</p>
+    <div className={`scene-cover ${phase === 'leaving' ? 'is-leaving' : ''}`}>
+      <div className="scene-loader" role="status" aria-live="polite">
+        <p>Opening the room</p>
+        <p className="scene-loader-pct">{Math.round(ready && !active ? 100 : progress)}%</p>
+      </div>
     </div>
   );
 }
@@ -212,9 +209,9 @@ export default function App() {
   useEffect(() => {
     if (!crateSelectedId) return;
 
-    // A keyboard user resting on the Play button is still choosing.
+    // Someone resting on PLAY / EDIT, by keyboard or pointer, is still choosing.
     const expire = () => {
-      if (isPlayButtonFocused()) bump();
+      if (isTapeActionActive()) bump();
       else setCrateSelected(null);
     };
     let timer = window.setTimeout(expire, CRATE_IDLE_MS);
@@ -303,7 +300,8 @@ export default function App() {
         </p>
       </div>
       {/* Straight after the room in tab order: choose a tape, Tab, Enter. */}
-      {entered && <PlayButton />}
+      {entered && <TapeActions />}
+      {entered && <AddTapeKey />}
       <SceneLoader />
       {entered && (
         <>

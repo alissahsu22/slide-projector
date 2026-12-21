@@ -29,12 +29,27 @@ export function keepPhotoSrcs(photos: Photo[], index: number): Set<string> {
   return keep;
 }
 
+/** Slides fetched before anything else when a tape starts: this one and the next two. */
+export const PRELOAD_FIRST = 3;
+
+/**
+ * The playhead's slide and the next two load first, so the opening memories
+ * aren't sharing the connection with the rest; the remainder of the window
+ * follows once those have landed.
+ */
 export function preloadPhotoWindow(photos: Photo[], index: number): Set<string> {
   const keep = keepPhotoSrcs(photos, index);
   const { start, end } = windowRange(photos.length, index);
+  const first: string[] = [];
+  const rest: string[] = [];
   for (let i = start; i <= end; i++) {
     const src = photos[i]?.src;
-    if (src) void loadPhoto(src).catch(() => undefined);
+    if (!src) continue;
+    (i >= index && i < index + PRELOAD_FIRST ? first : rest).push(src);
   }
+  const load = (src: string) => loadPhoto(src).catch(() => undefined);
+  void Promise.all(first.map(load)).then(() => {
+    for (const src of rest) void load(src);
+  });
   return keep;
 }

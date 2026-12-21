@@ -268,9 +268,10 @@ function fileNewCollection(collection: Collection, arriving: boolean): void {
   const collections = [...state.collections, collection];
   setState(arriving ? { collections, arrivingId: collection.id } : { collections });
   const shelfSlots = assignShelfSlots(collections, state.shelfSlots);
-  const collectionIds = canAddToCollection()
-    ? [...state.collectionIds, collection.id]
-    : state.collectionIds;
+  // A tape someone just made always lands in the crate, where they watch it
+  // arrive, even past capacity; the crate grows a slot and scrolls on a phone.
+  const collectionIds =
+    arriving || canAddToCollection() ? [...state.collectionIds, collection.id] : state.collectionIds;
   commitCuration(collectionIds, shelfSlots);
 }
 

@@ -182,6 +182,7 @@ export function ExploreHints() {
       // Clicking around the room is how the play step gets done (choose a
       // tape, then Play), so it must not wave the note away mid-task.
       if (shown === 'play' && event.target instanceof HTMLCanvasElement) return;
+      if (shown === 'play' && event.target instanceof Element && event.target.closest('[data-tape-action]')) return;
       setDismissed(shown);
     };
     const onKeyDown = (event: KeyboardEvent) => {

@@ -1,67 +1,49 @@
-import { useGLTF } from '@react-three/drei';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useTexture } from '@react-three/drei';
+import { useLayoutEffect } from 'react';
 import * as THREE from 'three';
 import { ROOM_D, ROOM_HALF_W, ROOM_MID_Z, ROOM_W } from './roomDims';
 import { publicUrl } from '../lib/publicUrl';
 
-const CARPET_URL = publicUrl('models/carpet.glb');
+/**
+ * Baked from the scanned rug (models-src/carpet.glb) by scripts/bake-carpet.mjs:
+ * its colour, and a normal map holding both the tufted pile and the scan's own
+ * fine normals. A flat plane with these reads the same across a dim bedroom at a
+ * fraction of the scan's 58k triangles.
+ */
+const COLOR_URL = publicUrl('carpet-color.webp');
+const NORMAL_URL = publicUrl('carpet-normal.webp');
 /** Olive moss sampled from the reference — lifted a little so the grey pile doesn't crush. */
 const CARPET_GREEN = new THREE.Color('#5c6828');
+/** Median height of the scanned pile, so furniture legs still sink into it. */
+const PILE_TOP = 0.083;
 
-useGLTF.preload(CARPET_URL);
+useTexture.preload([COLOR_URL, NORMAL_URL]);
 
 export function Carpet() {
-  const { scene } = useGLTF(CARPET_URL);
-  const model = useMemo(() => scene.clone(true), [scene]);
-  const root = useRef<THREE.Group>(null);
+  const [map, normalMap] = useTexture([COLOR_URL, NORMAL_URL]);
 
   useLayoutEffect(() => {
-    model.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-      const next = materials.map((mat) => {
-        if (!mat || !('color' in mat)) return mat;
-        const std = (mat as THREE.MeshStandardMaterial).clone();
-        std.color.copy(CARPET_GREEN);
-        std.roughness = 0.97;
-        std.metalness = 0;
-        return std;
-      });
-      mesh.material = Array.isArray(mesh.material) ? next : next[0];
-    });
-  }, [model]);
-
-  useLayoutEffect(() => {
-    const group = root.current;
-    if (!group) return;
-
-    group.position.set(0, 0, 0);
-    group.scale.set(1, 1, 1);
-    group.rotation.set(0, 0, 0);
-    model.position.set(0, 0, 0);
-    group.updateMatrixWorld(true);
-
-    const raw = new THREE.Box3().setFromObject(model);
-    const size = raw.getSize(new THREE.Vector3());
-    const sx = size.x || 1;
-    const sz = size.z || 1;
-    group.scale.set(ROOM_W / sx, 1, ROOM_D / sz);
-
-    group.updateMatrixWorld(true);
-    const fitted = new THREE.Box3().setFromObject(group);
-    group.position.set(
-      -ROOM_HALF_W - fitted.min.x,
-      -fitted.min.y,
-      ROOM_MID_Z - (fitted.min.z + fitted.max.z) / 2,
-    );
-  }, [model]);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    normalMap.anisotropy = 8;
+    map.needsUpdate = true;
+    normalMap.needsUpdate = true;
+  }, [map, normalMap]);
 
   return (
-    <group ref={root}>
-      <primitive object={model} />
-    </group>
+    <mesh
+      position={[-ROOM_HALF_W + ROOM_W / 2, PILE_TOP, ROOM_MID_Z]}
+      rotation={[-Math.PI / 2, 0, 0]}
+      receiveShadow
+    >
+      <planeGeometry args={[ROOM_W, ROOM_D]} />
+      <meshStandardMaterial
+        map={map}
+        normalMap={normalMap}
+        color={CARPET_GREEN}
+        roughness={0.97}
+        metalness={0}
+      />
+    </mesh>
   );
 }

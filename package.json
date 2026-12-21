@@ -10,7 +10,8 @@
     "photos": "node scripts/optimize-photos.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "carpet": "node scripts/bake-carpet.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.8",

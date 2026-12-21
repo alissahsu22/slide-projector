@@ -13,6 +13,7 @@ import {
   MAGAZINE_HOVER_LIFT,
   type CameraPose,
 } from '../experience/layout';
+import { crateScroll } from '../experience/crateScroll';
 import { sceneApi } from '../experience/sceneApi';
 import { getPlaybackCam } from '../experience/playbackFrame';
 import { cameraFit, cameraFollow, cameraRig } from '../experience/visuals';
@@ -124,10 +125,11 @@ export function CameraController() {
   const orbitInspect = useExperience((s) => s.orbitInspect);
 
   const applyPose = useCallback(
-    (pose: CameraPose, aspect: number, fit = 1) => {
+    (pose: CameraPose, aspect: number, fit = 1, panX = 0) => {
       const fitted = blendFit(pose, fitPoseToAspect(pose, aspect), fit);
-      camera.position.set(fitted.px, fitted.py, fitted.pz);
-      camera.lookAt(fitted.tx, fitted.ty, fitted.tz);
+      // A sideways pan along the crate (CrateScroll) moves eye and target together.
+      camera.position.set(fitted.px + panX, fitted.py, fitted.pz);
+      camera.lookAt(fitted.tx + panX, fitted.ty, fitted.tz);
       if (camera instanceof PerspectiveCamera && Math.abs(fitted.fov - lastFov.current) > 0.01) {
         camera.fov = fitted.fov;
         camera.updateProjectionMatrix();
@@ -216,7 +218,7 @@ export function CameraController() {
       cameraRig.fov += (goal.fov - cameraRig.fov) * k;
     }
 
-    applyPose(cameraRig, state.size.width / state.size.height, cameraFit.amount);
+    applyPose(cameraRig, state.size.width / state.size.height, cameraFit.amount, crateScroll.x);
     clearToolbar(state.size.width, state.size.height, delta);
   }, -2);
 

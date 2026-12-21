@@ -1168,6 +1168,26 @@ canvas {
   color: var(--paper);
 }
 
+/* Same lamplit void as the boot screen in index.html. */
+.scene-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: radial-gradient(
+      ellipse 60% 55% at 50% 50%,
+      rgba(232, 197, 107, 0.09) 0%,
+      rgba(20, 15, 10, 0.62) 45%,
+      rgba(6, 5, 4, 0.95) 100%
+    ),
+    #0b0908;
+  transition: opacity 0.45s ease;
+}
+
+.scene-cover.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .scene-loader {
   position: absolute;
   left: 50%;
@@ -1711,7 +1731,62 @@ canvas {
 
 /* Laid over the PLAY billboard: invisible itself, it only draws the focus
    ring, and the pointer passes through to the billboard underneath. */
-.play-button {
+/* PLAY / EDIT over the chosen tape: real buttons drawn the way the old in-room
+   keys were (black key, white pixel type; brass when pointed at). TapeActions
+   sizes each one to the key's projected rect every frame, type included. */
+.tape-action {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 15;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+  color: #fff;
+  font: 400 1px/1 "Pixelify Sans", ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  appearance: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.tape-action span {
+  /* The canvas face sat its baseline a touch low (10px on a 160px key). */
+  transform: translateY(6.25%);
+  pointer-events: none;
+}
+
+/* The hit area reaches down into the gap above the tape and up to a 48px
+   minimum, without widening into the key beside it. */
+.tape-action::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-1 * var(--hit-up, 6px));
+  bottom: calc(-1 * var(--hit-down, 0px));
+}
+
+@media (hover: hover) {
+  .tape-action[data-armed]:hover {
+    background: #a87b3c;
+    color: #0a0806;
+  }
+}
+
+.tape-action:focus-visible,
+.add-tape-key:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* Over the 3D Add tape card: only there to be tabbed to and ring the card. */
+.add-tape-key {
   position: fixed;
   left: 0;
   top: 0;
@@ -1724,13 +1799,9 @@ canvas {
   pointer-events: none;
 }
 
-.play-button:focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 3px;
-}
-
-/* No billboard on screen to ring: stay reachable, just unseen. */
-.play-button[data-offscreen] {
+/* Nothing on screen to sit on: stay reachable, just unseen. */
+.tape-action[data-offscreen],
+.add-tape-key[data-offscreen] {
   width: 1px;
   height: 1px;
   overflow: hidden;
@@ -1861,5 +1932,12 @@ canvas {
   .playback button.is-icon {
     width: 2.5rem;
     min-width: 2.5rem;
+  }
+}
+
+/* Touch screens have no Escape key, so Back loses its keycap there. */
+@media (pointer: coarse) {
+  .album-prompt .album-key {
+    display: none;
   }
 }

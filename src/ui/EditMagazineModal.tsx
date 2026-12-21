@@ -31,6 +31,7 @@ import {
 } from '../storage/collectionService';
 import { AlbumLayout } from './AlbumLayout';
 import { albumSlotCount } from './albumSlots';
+import { useCoarsePointer } from './useCoarsePointer';
 
 const MONTHS = [
   'January',
@@ -91,6 +92,8 @@ type EditDraftPhoto = {
   key: string;
   source: 'existing' | 'new';
   thumbUrl: string;
+  /** The full-size (1920px) image, for the large preview. */
+  fullUrl?: string;
   storedPhoto?: StoredPhoto;
   fileName?: string;
   status?: 'processing' | 'ready' | 'error';
@@ -121,6 +124,16 @@ export function EditMagazineModal() {
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [discardConfirm, setDiscardConfirm] = useState(false);
+  /** What was loaded, so Back can tell whether anything would be lost. */
+  const baseline = useRef<{ title: string; month: number; year: number; keys: string } | null>(null);
+  const coarse = useCoarsePointer();
+  const keepEditingRef = useRef<HTMLButtonElement>(null);
+
+  // The question replaces the form, so focus waits on the safe answer.
+  useEffect(() => {
+    if (discardConfirm) keepEditingRef.current?.focus();
+  }, [discardConfirm]);
   const [deleting, setDeleting] = useState(false);
   const [closing, setClosing] = useState(false);
   const [dropActive, setDropActive] = useState(false);
@@ -138,7 +151,10 @@ export function EditMagazineModal() {
 
   const revokeNewDraftUrls = useCallback(() => {
     for (const p of photosRef.current) {
-      if (p.source === 'new') revokeObjectUrl(`draft:${p.key}`);
+      if (p.source === 'new') {
+        revokeObjectUrl(`draft:${p.key}`);
+        revokeObjectUrl(`draft-full:${p.key}`);
+      }
     }
   }, []);
 
@@ -152,11 +168,28 @@ export function EditMagazineModal() {
     }, 220);
   }, [saving, deleting, revokeNewDraftUrls]);
 
+  const dirty =
+    loaded &&
+    baseline.current !== null &&
+    (title !== baseline.current.title ||
+      month !== baseline.current.month ||
+      year !== baseline.current.year ||
+      photos.map((p) => p.key).join('\0') !== baseline.current.keys);
+
+  /** Back, Escape and the backdrop all ask before throwing unsaved edits away. */
+  const requestClose = useCallback(() => {
+    if (saving || deleting) return;
+    if (dirty) setDiscardConfirm(true);
+    else close();
+  }, [saving, deleting, dirty, close]);
+
   // Load collection data from IDB when editing opens
   useEffect(() => {
     if (!editingId || !collection) return;
     setLoaded(false);
+    baseline.current = null;
     setDeleteConfirm(false);
+    setDiscardConfirm(false);
     setErrors([]);
     setFieldError(null);
     setSaving(false);
@@ -178,13 +211,22 @@ export function EditMagazineModal() {
         const thumbUrl = stored
           ? objectUrlFor(`thumb:${photo.id}`, stored.thumbnailBlob)
           : photo.src;
+        // Shared with the tape in the room (collectionService), so never revoked here.
+        const fullUrl = stored ? objectUrlFor(`photo:${photo.id}`, stored.imageBlob) : photo.src;
         return {
           key: photo.id,
           source: 'existing',
           thumbUrl,
+          fullUrl,
           storedPhoto: stored,
         };
       });
+      baseline.current = {
+        title: collection.title,
+        month: parsed.month,
+        year: parsed.year,
+        keys: drafts.map((d) => d.key).join('\0'),
+      };
       setPhotos(drafts);
       setSelectedKey(drafts[0]?.key ?? null);
       setLoaded(true);
@@ -210,12 +252,14 @@ export function EditMagazineModal() {
         event.stopPropagation();
         if (deleteConfirm) {
           setDeleteConfirm(false);
+        } else if (discardConfirm) {
+          setDiscardConfirm(false);
         } else {
-          close();
+          requestClose();
         }
         return;
       }
-      if (deleteConfirm) return;
+      if (deleteConfirm || discardConfirm) return;
       const inField =
         event.target instanceof HTMLInputElement ||
         event.target instanceof HTMLTextAreaElement ||
@@ -232,7 +276,7 @@ export function EditMagazineModal() {
     }
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [open, close, deleteConfirm, selectedKey]);
+  }, [open, requestClose, deleteConfirm, discardConfirm, selectedKey]);
 
   const pushErrors = useCallback((messages: string[]) => {
     if (!messages.length) return;
@@ -280,10 +324,11 @@ export function EditMagazineModal() {
 
           if (result.ok) {
             const thumbUrl = objectUrlFor(`draft:${key}`, result.photo.thumbnailBlob);
+            const fullUrl = objectUrlFor(`draft-full:${key}`, result.photo.imageBlob);
             setPhotos((cur) =>
               cur.map((p) =>
                 p.key === key
-                  ? { ...p, status: 'ready', processed: result.photo, thumbUrl, error: undefined }
+                  ? { ...p, status: 'ready', processed: result.photo, thumbUrl, fullUrl, error: undefined }
                   : p,
               ),
             );
@@ -314,7 +359,10 @@ export function EditMagazineModal() {
   function removePhoto(key: string) {
     setPhotos((cur) => {
       const target = cur.find((p) => p.key === key);
-      if (target?.source === 'new') revokeObjectUrl(`draft:${key}`);
+      if (target?.source === 'new') {
+        revokeObjectUrl(`draft:${key}`);
+        revokeObjectUrl(`draft-full:${key}`);
+      }
       const next = cur.filter((p) => p.key !== key);
       if (selectedKey === key) setSelectedKey(next[next.length - 1]?.key ?? null);
       return next;
@@ -470,13 +518,37 @@ export function EditMagazineModal() {
       onBackdropMouseDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (Date.now() < ignoreBackdropUntil.current) return;
-        close();
+        requestClose();
       }}
       onDragOver={onWellDragOver}
       onDragLeave={() => setDropActive(false)}
       onDrop={onWellDrop}
       prompts={
-        deleteConfirm ? (
+        discardConfirm ? (
+          <>
+            <button
+              key="back"
+              ref={keepEditingRef}
+              type="button"
+              className="album-prompt"
+              onClick={() => setDiscardConfirm(false)}
+            >
+              <span className="album-key is-wide">Esc</span>
+              Back
+            </button>
+            <button
+              key="discard"
+              type="button"
+              className="album-prompt is-danger is-primary"
+              onClick={() => {
+                setDiscardConfirm(false);
+                close();
+              }}
+            >
+              Discard
+            </button>
+          </>
+        ) : deleteConfirm ? (
           <>
             <button
               type="button"
@@ -509,9 +581,10 @@ export function EditMagazineModal() {
               </button>
             )}
             <button
+              key="back"
               type="button"
               className="album-prompt"
-              onClick={close}
+              onClick={requestClose}
               disabled={saving || deleting}
             >
               <span className="album-key is-wide">Esc</span>
@@ -529,7 +602,14 @@ export function EditMagazineModal() {
         )
       }
       confirm={
-        deleteConfirm ? (
+        discardConfirm ? (
+          <>
+            <h3 className="album-info-title">Discard your changes?</h3>
+            <p className="album-confirm-lead">
+              Your edits to “{collection?.title}” haven’t been saved.
+            </p>
+          </>
+        ) : deleteConfirm ? (
           <>
             <h3 className="album-info-title">Delete this tape?</h3>
             <p className="album-confirm-lead">
@@ -542,7 +622,7 @@ export function EditMagazineModal() {
       featured={
         selected?.thumbUrl ? (
           <>
-            <img src={selected.thumbUrl} alt={selected.fileName ?? 'Memory'} />
+            <img src={selected.fullUrl ?? selected.thumbUrl} alt={selected.fileName ?? 'Memory'} />
             <button
               type="button"
               className="album-photo-remove"
@@ -564,7 +644,9 @@ export function EditMagazineModal() {
             ) : canAdd ? (
               <>
                 <span className="album-photo-empty-title">+ Add memories</span>
-                <span className="album-photo-empty-sub">Choose photos, or drop them here</span>
+                <span className="album-photo-empty-sub">
+                  {coarse ? 'Choose photos' : 'Choose photos, or drop them here'}
+                </span>
               </>
             ) : (
               'This tape is full'
@@ -651,6 +733,7 @@ export function EditMagazineModal() {
             multiple
             disabled={!canAdd}
             onChange={onPick}
+            aria-label="Choose photos"
           />
           <ul
             className="album-thumbs"

@@ -1,15 +1,17 @@
 import { ContactShadows } from '@react-three/drei';
-import { Canvas, events as pointerEvents } from '@react-three/fiber';
-import { Suspense, useState } from 'react';
+import { Canvas } from '@react-three/fiber';
+import { Suspense, useEffect, useState } from 'react';
 import * as THREE from 'three';
+import { swipedRecently } from '../experience/crateScroll';
 import { exitCuration } from '../experience/curation';
 import { dragReleasedRecently } from '../experience/drag';
 import { CATALOG_CAM, fitPoseToAspect, TABLE_TOP } from '../experience/layout';
 import { getState, setCrateSelected } from '../state/store';
 import { ExperienceFrame } from '../ui/SceneFallback';
-import { canUseWebGL, markWebGLFailed } from '../ui/sceneStatus';
+import { canUseWebGL, markSceneReady, markWebGLFailed } from '../ui/sceneStatus';
 import { CameraController } from './CameraController';
 import { CartridgeCrate } from './CartridgeCrate';
+import { CrateScroll } from './CrateScroll';
 import { Cartridges } from './Cartridges';
 import { DragController } from './DragController';
 import { GuideAnchor, PlayAnchor } from './GuideAnchor';
@@ -19,18 +21,10 @@ import { Projector } from './Projector';
 import { Room } from './Room';
 import { VoidMist } from './VoidMist';
 
-function isActionButton(object: THREE.Object3D): boolean {
-  for (let o: THREE.Object3D | null = object; o; o = o.parent) {
-    if (o.userData?.action) return true;
-  }
-  return false;
-}
-
-/** PLAY / EDIT render on top of the room, so they also take the pointer first. */
-function actionButtonsFirst(hits: THREE.Intersection[]): THREE.Intersection[] {
-  const buttons = hits.filter((hit) => isActionButton(hit.object));
-  if (!buttons.length) return hits;
-  return [...buttons, ...hits.filter((hit) => !isActionButton(hit.object))];
+/** Mounts only once everything in its Suspense boundary has loaded. */
+function SceneReady() {
+  useEffect(() => markSceneReady(), []);
+  return null;
 }
 
 export function Experience() {
@@ -50,7 +44,6 @@ export function Experience() {
     >
     <Canvas
       shadows="soft"
-      events={(store) => ({ ...pointerEvents(store), filter: actionButtonsFirst })}
       dpr={[1, 1.6]}
       gl={{
         antialias: true,
@@ -86,6 +79,8 @@ export function Experience() {
           if (!dragReleasedRecently()) void exitCuration();
           return;
         }
+        // The click that ends a swipe along the crate isn't a click on nothing.
+        if (swipedRecently()) return;
         setCrateSelected(null);
       }}
     >
@@ -94,6 +89,7 @@ export function Experience() {
       <CameraController />
       <GuideAnchor />
       <PlayAnchor />
+      <CrateScroll />
       <DragController />
       <LightingController />
       <Room />
@@ -102,6 +98,7 @@ export function Experience() {
         <Projector />
         <Cartridges />
         <CartridgeCrate />
+        <SceneReady />
       </Suspense>
       <ProjectionScreen />
       <ContactShadows

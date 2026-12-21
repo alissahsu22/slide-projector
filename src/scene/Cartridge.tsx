@@ -9,6 +9,7 @@ import {
   setHovered,
 } from '../experience/controller';
 import { isCurationBusy } from '../experience/curation';
+import { swipedRecently } from '../experience/crateScroll';
 import { beginDrag, dragState, isDragging } from '../experience/drag';
 import { buildHomePlan, writeMagazineHome } from '../experience/homes';
 import {
@@ -44,16 +45,6 @@ const MAX_ARC = 0.05;
 const _euler = new THREE.Euler();
 const _quat = new THREE.Quaternion();
 const _world = new THREE.Vector3();
-
-/** PLAY / EDIT sit on the tape, so a double-click there belongs to the button. */
-function hitActionButton(object: THREE.Object3D): boolean {
-  let node: THREE.Object3D | null = object;
-  while (node) {
-    if (node.userData.action === 'PLAY' || node.userData.action === 'EDIT') return true;
-    node = node.parent;
-  }
-  return false;
-}
 
 export function Cartridge({ collection }: Props) {
   const group = useRef<THREE.Group>(null);
@@ -318,6 +309,8 @@ export function Cartridge({ collection }: Props) {
       onClick={(e) => {
         if (!playable) return;
         e.stopPropagation();
+        // A swipe across the crate scrolls it; it doesn't choose a tape.
+        if (swipedRecently()) return;
         if (isDeleting || isInteractionLocked()) return;
         if (getState().insertedId === collection.id) return;
         // A second click in a double-click loads the tape. One click only
@@ -329,7 +322,7 @@ export function Cartridge({ collection }: Props) {
         setCrateSelected(collection.id);
       }}
       onDoubleClick={(e) => {
-        if (!playable || hitActionButton(e.object)) return;
+        if (!playable || swipedRecently()) return;
         e.stopPropagation();
         if (isDeleting || isInteractionLocked()) return;
         if (getState().insertedId === collection.id) return;
@@ -362,7 +355,7 @@ export function Cartridge({ collection }: Props) {
         active={inserting || arriving}
       />
       <MagazineActions
-        collection={collection}
+        showEdit={Boolean(collection.createdAt)}
         trayW={trayW}
         trayH={trayH}
         selected={

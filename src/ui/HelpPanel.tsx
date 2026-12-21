@@ -34,6 +34,8 @@ function roomGroups(coarse: boolean): ControlGroup[] {
           keys: ['Enter'],
           note: coarse ? 'or tap Play' : 'or click Play, or double-click the tape',
         },
+        { action: 'Make a tape', keys: [], note: `${press} Add tape at the end of the crate` },
+        { action: 'Edit a tape you made', keys: [], note: `choose it, then ${press} Edit` },
         { action: 'Shelve a tape', keys: ['←', '→', 'Enter'], note: `or drag or ${press} it, with the shelf open` },
         {
           action: 'Look around',

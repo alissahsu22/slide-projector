@@ -52,3 +52,20 @@ export function isWebGLFailed(): boolean {
 export function useWebGLFailed(): boolean {
   return useSyncExternalStore(subscribe, isWebGLFailed, () => false);
 }
+
+let sceneReady = false;
+
+/** Set once the room's own models have resolved (see SceneReady in Experience). */
+export function markSceneReady(): void {
+  if (sceneReady) return;
+  sceneReady = true;
+  emit();
+}
+
+export function isSceneReady(): boolean {
+  return sceneReady;
+}
+
+export function useSceneReady(): boolean {
+  return useSyncExternalStore(subscribe, isSceneReady, () => false);
+}

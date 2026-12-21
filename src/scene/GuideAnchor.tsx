@@ -5,7 +5,7 @@ import { sceneApi } from '../experience/sceneApi';
 import { readGuideStep } from '../state/guide';
 import { getState } from '../state/store';
 import { setGuideAnchor, setGuideAvoid, type GuideRect } from '../ui/guideAnchor';
-import { setPlayTarget } from '../ui/playTarget';
+import { setActionTarget } from '../ui/playTarget';
 
 const _corner = new THREE.Vector3();
 const _button = new THREE.Vector3();
@@ -65,6 +65,40 @@ function actionScreenRect(
   return { left, top, right, bottom };
 }
 
+/** Screen box of an object's guide-size box (origin at its base, centred in x/z). */
+function projectBox(
+  object: THREE.Object3D,
+  bounds: GuideSize,
+  camera: THREE.Camera,
+  width: number,
+  height: number,
+): { minX: number; minY: number; maxX: number; maxY: number; behind: boolean } | null {
+  object.updateWorldMatrix(true, false);
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let behind = false;
+  for (const x of [-bounds.w / 2, bounds.w / 2]) {
+    for (const y of [0, bounds.h]) {
+      for (const z of [-bounds.d / 2, bounds.d / 2]) {
+        _corner.set(x, y, z);
+        object.localToWorld(_corner);
+        _corner.project(camera);
+        if (_corner.z > 1) behind = true;
+        const sx = (_corner.x * 0.5 + 0.5) * width;
+        const sy = (-_corner.y * 0.5 + 0.5) * height;
+        minX = Math.min(minX, sx);
+        minY = Math.min(minY, sy);
+        maxX = Math.max(maxX, sx);
+        maxY = Math.max(maxY, sy);
+      }
+    }
+  }
+  if (!Number.isFinite(minX)) return null;
+  return { minX, minY, maxX, maxY, behind };
+}
+
 /** Projects the hinted object's box into screen pixels for the HTML callout. */
 export function GuideAnchor() {
   useEffect(
@@ -99,29 +133,13 @@ export function GuideAnchor() {
       return;
     }
 
-    object.updateWorldMatrix(true, false);
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    let behind = false;
-    for (const x of [-bounds.w / 2, bounds.w / 2]) {
-      for (const y of [0, bounds.h]) {
-        for (const z of [-bounds.d / 2, bounds.d / 2]) {
-          _corner.set(x, y, z);
-          object.localToWorld(_corner);
-          _corner.project(camera);
-          if (_corner.z > 1) behind = true;
-          const sx = (_corner.x * 0.5 + 0.5) * size.width;
-          const sy = (-_corner.y * 0.5 + 0.5) * size.height;
-          minX = Math.min(minX, sx);
-          minY = Math.min(minY, sy);
-          maxX = Math.max(maxX, sx);
-          maxY = Math.max(maxY, sy);
-        }
-      }
+    const box = projectBox(object, bounds, camera, size.width, size.height);
+    if (!box) {
+      setGuideAnchor(null);
+      setGuideAvoid(null);
+      return;
     }
-
+    const { minX, minY, maxX, maxY, behind } = box;
     const onScreen =
       !behind && maxX > -40 && maxY > -40 && minX < size.width + 40 && minY < size.height + 40;
     setGuideAnchor(
@@ -135,14 +153,33 @@ export function GuideAnchor() {
   return null;
 }
 
-/** Projects the selected tape's PLAY billboard so the HTML Play button can sit on it. */
+/**
+ * Projects the chosen tape's PLAY / EDIT keys and the Add tape card so the HTML
+ * buttons in ui/TapeActions can sit on them.
+ */
 export function PlayAnchor() {
-  useEffect(() => () => setPlayTarget(null), []);
+  useEffect(
+    () => () => {
+      setActionTarget('PLAY', null);
+      setActionTarget('EDIT', null);
+      setActionTarget('ADD', null);
+    },
+    [],
+  );
 
   useFrame(({ camera, size }) => {
     const id = getState().crateSelectedId;
     const group = id ? (sceneApi.cartridges.get(id)?.group ?? null) : null;
-    setPlayTarget(group ? actionScreenRect(group, camera, size.width, size.height, 'PLAY') : null);
+    setActionTarget('PLAY', group ? actionScreenRect(group, camera, size.width, size.height, 'PLAY') : null);
+    setActionTarget('EDIT', group ? actionScreenRect(group, camera, size.width, size.height, 'EDIT') : null);
+
+    const slot = sceneApi.addSlot;
+    const bounds = slot?.userData.guideSize as GuideSize | undefined;
+    const box = slot && bounds ? projectBox(slot, bounds, camera, size.width, size.height) : null;
+    setActionTarget(
+      'ADD',
+      box && !box.behind ? { left: box.minX, top: box.minY, right: box.maxX, bottom: box.maxY } : null,
+    );
   });
 
   return null;

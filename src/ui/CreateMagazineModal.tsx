@@ -17,6 +17,7 @@ import { persistUserCollection } from '../storage/collectionService';
 import { addArrivingCollection, setCreateOpen } from '../state/store';
 import { AlbumLayout } from './AlbumLayout';
 import { albumSlotCount } from './albumSlots';
+import { useCoarsePointer } from './useCoarsePointer';
 
 const MONTHS = [
   'January',
@@ -40,6 +41,8 @@ type DraftPhoto = {
   error?: string;
   processed?: ProcessedPhoto;
   thumbUrl?: string;
+  /** The full-size (1920px) image, for the large preview. */
+  fullUrl?: string;
 };
 
 function currentMonthYear() {
@@ -79,6 +82,7 @@ export function CreateMagazineModal({ open }: Props) {
   const titleRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const pickRef = useRef<HTMLButtonElement>(null);
+  const coarse = useCoarsePointer();
   const photosRef = useRef<DraftPhoto[]>([]);
   const dragIndex = useRef<number | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
@@ -109,6 +113,7 @@ export function CreateMagazineModal({ open }: Props) {
   const reset = useCallback(() => {
     for (const photo of photosRef.current) {
       if (photo.thumbUrl) revokeObjectUrl(`draft:${photo.key}`);
+      if (photo.fullUrl) revokeObjectUrl(`draft-full:${photo.key}`);
     }
     const stamp = currentMonthYear();
     setTitle('');
@@ -140,6 +145,7 @@ export function CreateMagazineModal({ open }: Props) {
     return () => {
       for (const photo of photosRef.current) {
         if (photo.thumbUrl) revokeObjectUrl(`draft:${photo.key}`);
+        if (photo.fullUrl) revokeObjectUrl(`draft-full:${photo.key}`);
       }
     };
   }, []);
@@ -227,6 +233,7 @@ export function CreateMagazineModal({ open }: Props) {
 
           if (result.ok) {
             const thumbUrl = objectUrlFor(`draft:${key}`, result.photo.thumbnailBlob);
+            const fullUrl = objectUrlFor(`draft-full:${key}`, result.photo.imageBlob);
             setPhotos((current) =>
               current.map((photo) =>
                 photo.key === key
@@ -235,6 +242,7 @@ export function CreateMagazineModal({ open }: Props) {
                       status: 'ready',
                       processed: result.photo,
                       thumbUrl,
+                      fullUrl,
                       error: undefined,
                     }
                   : photo,
@@ -270,6 +278,7 @@ export function CreateMagazineModal({ open }: Props) {
     setPhotos((current) => {
       const target = current.find((photo) => photo.key === key);
       if (target?.thumbUrl) revokeObjectUrl(`draft:${key}`);
+      if (target?.fullUrl) revokeObjectUrl(`draft-full:${key}`);
       const next = current.filter((photo) => photo.key !== key);
       if (selectedKey === key) setSelectedKey(next[next.length - 1]?.key ?? null);
       return next;
@@ -421,7 +430,7 @@ export function CreateMagazineModal({ open }: Props) {
           />
           {selected?.thumbUrl ? (
             <>
-              <img src={selected.thumbUrl} alt={selected.fileName} />
+              <img src={selected.fullUrl ?? selected.thumbUrl} alt={selected.fileName} />
               <button
                 type="button"
                 className="album-photo-remove"
@@ -442,7 +451,9 @@ export function CreateMagazineModal({ open }: Props) {
               {canAdd ? (
                 <>
                   <span className="album-photo-empty-title">+ Add memories</span>
-                  <span className="album-photo-empty-sub">Choose photos, or drop them here</span>
+                  <span className="album-photo-empty-sub">
+                    {coarse ? 'Choose photos' : 'Choose photos, or drop them here'}
+                  </span>
                 </>
               ) : (
                 'This tape is full'
