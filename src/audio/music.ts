@@ -43,8 +43,10 @@ function fadeTo(target: number): void {
   const start = performance.now();
   cancelAnimationFrame(fadeFrame);
   const step = (now: number) => {
-    const t = Math.min(1, (now - start) / FADE_MS);
-    audio.volume = from + (target - from) * t;
+    // A frame's timestamp can predate `start`, which would push t below 0 and
+    // the volume out of range (the browser throws and the fade dies silent).
+    const t = Math.min(1, Math.max(0, (now - start) / FADE_MS));
+    audio.volume = Math.min(1, Math.max(0, from + (target - from) * t));
     if (t < 1) fadeFrame = requestAnimationFrame(step);
     else if (target === 0) audio.pause();
   };
