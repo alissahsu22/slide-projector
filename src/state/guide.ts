@@ -215,10 +215,14 @@ export function useGuideStep(): GuideStep | null {
   return readGuideStep();
 }
 
-/** The crate tape the play hint should attach to — the one nearest the middle. */
+/** Tape the play hint and Enter default to: SF Summer while it's in the crate. */
+export const DEFAULT_TAPE_ID = 'sf-summer';
+
+/** The crate tape the play hint should attach to — SF Summer, else the one nearest the middle. */
 export function playableTapeId(): string | null {
   const ids = getState().collectionIds;
   if (!ids.length) return null;
+  if (ids.includes(DEFAULT_TAPE_ID)) return DEFAULT_TAPE_ID;
   return ids[Math.floor((ids.length - 1) / 2)] ?? null;
 }
 
