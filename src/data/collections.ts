@@ -1,6 +1,20 @@
 import type { Collection, Photo } from '../types/collection';
 import { publicUrl } from '../lib/publicUrl';
 
+function roll(folder: string, frames: ReadonlyArray<readonly [number, number]>): Photo[] {
+  return frames.map(([width, height], i) => {
+    const n = String(i + 1).padStart(2, '0');
+    return {
+      id: `${folder}-${n}`,
+      src: publicUrl(`photos/${folder}/${n}.webp`),
+      thumbSrc: publicUrl(`photos/${folder}/${n}.thumb.webp`),
+      order: i,
+      width,
+      height,
+    };
+  });
+}
+
 const SF_SUMMER_PHOTOS: Photo[] = [
   { id: 'sf-summer-01', src: publicUrl('photos/sf-summer/01.webp'), thumbSrc: publicUrl('photos/sf-summer/01.thumb.webp'), order: 0, width: 1920, height: 1440 },
   { id: 'sf-summer-02', src: publicUrl('photos/sf-summer/02.webp'), thumbSrc: publicUrl('photos/sf-summer/02.thumb.webp'), order: 1, width: 1440, height: 1920 },
@@ -41,5 +55,88 @@ export const BUILTIN_COLLECTIONS: Collection[] = [
     bodyColor: '#cfd6c8',
     accentColor: '#3f6f88',
     labelTint: '#eef1e6',
+  },
+  {
+    id: 'summer-nyc',
+    title: 'Summer in NYC',
+    date: 'September 2026',
+    coverImage: publicUrl('photos/summer-nyc/01.webp'),
+    currentSlide: 0,
+    photos: roll('summer-nyc', [
+      [1440, 1920],
+      [1440, 1920],
+      [1920, 1440],
+      [1440, 1920],
+      [1440, 1920],
+      [1440, 1920],
+      [1440, 1920],
+      [1440, 1920],
+    ]),
+    bodyColor: '#e6d39a',
+    accentColor: '#1c1a17',
+    labelTint: '#f7efd4',
+  },
+  {
+    id: 'grad-trip',
+    title: 'Grad Trip',
+    date: 'May 2026',
+    coverImage: publicUrl('photos/grad-trip/01.webp'),
+    currentSlide: 0,
+    photos: roll('grad-trip', [
+      [1440, 1920],
+      [1440, 1920],
+      [1920, 1440],
+      [1440, 1920],
+      [1440, 1920],
+      [1440, 1920],
+      [1440, 1920],
+      [1440, 1920],
+      [1440, 1920],
+      [1440, 1920],
+      [1440, 1920],
+      [1152, 1920],
+    ]),
+    bodyColor: '#c5d5ce',
+    accentColor: '#1f6f78',
+    labelTint: '#e7f2ee',
+  },
+  {
+    id: 'lost-lands',
+    title: 'Lost Lands',
+    date: 'September 2026',
+    coverImage: publicUrl('photos/lost-lands/01.webp'),
+    currentSlide: 0,
+    photos: roll('lost-lands', [
+      [1440, 1920],
+      [1440, 1920],
+      [1440, 1920],
+      [1920, 1440],
+      [1440, 1920],
+      [1440, 1920],
+      [1920, 1440],
+    ]),
+    bodyColor: '#d2c48a',
+    accentColor: '#3d6b32',
+    labelTint: '#f3ead0',
+  },
+  {
+    id: 'october',
+    title: 'October',
+    date: 'October 2026',
+    coverImage: publicUrl('photos/october/01.webp'),
+    currentSlide: 0,
+    photos: roll('october', [
+      [1440, 1920],
+      [1920, 1440],
+      [1440, 1920],
+      [1440, 1920],
+      [1920, 1440],
+      [1440, 1920],
+      [1920, 1440],
+      [1073, 720],
+    ]),
+    bodyColor: '#e0b090',
+    accentColor: '#9a3412',
+    labelTint: '#f6e2d0',
   },
 ];
