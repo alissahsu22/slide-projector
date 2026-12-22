@@ -1226,7 +1226,7 @@ canvas {
   display: grid;
   place-items: center;
   padding: 1.5rem;
-  background: rgba(12, 9, 6, 0.6);
+  background: rgba(20, 13, 8, 0.44);
   /* No fade-in: the boot screen in index.html is already dark, so fading from
      transparent would flash the bare scene through it. */
   backdrop-filter: blur(8px);
@@ -1238,12 +1238,22 @@ canvas {
   pointer-events: none;
 }
 
+/* The spilled tape: one sheet behind the cassette, one in front of it. */
+.intro-tape {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none;
+  animation: intro-rise 0.9s 0.15s ease both;
+}
+
 .intro-content {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   max-width: 100%;
-  text-align: center;
   animation: intro-rise 0.9s 0.15s ease both;
 }
 
@@ -1262,137 +1272,237 @@ canvas {
   }
 }
 
-.intro-title {
+/* The cassette, in the colours of the tapes in the crate: near-black shell,
+   cream typewritten label, and the amber of the crate's Add tape card. Sized off
+   its own width (cqw). */
+.intro,
+.tape-overlay {
+  --shell: #211814;
+  --side: #0c0705;
+  --panel: #57402f;
+  --paper-grey: #efe3cd;
+  --ink-black: #15100a;
+  --glint: #f0ddb8;
+  --amber: #eaa532;
+  --amber-lit: #f6bb55;
+  --amber-side: #8f5a12;
+}
+
+.intro-stage {
+  container-type: inline-size;
+  width: min(35rem, 80vw, 76vh);
+  aspect-ratio: 100 / 63;
+}
+
+.cassette {
+  position: relative;
+  width: 100cqw;
+  height: 63cqw;
+  border-radius: 2.4cqw;
+  box-shadow: 0 4cqw 6cqw rgba(10, 5, 2, 0.5);
+  will-change: transform;
+}
+
+.cassette-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.cassette-art {
+  overflow: visible;
+}
+
+.art-shell {
+  fill: var(--shell);
+}
+
+.art-side {
+  fill: var(--side);
+}
+
+.art-paper {
+  fill: var(--paper-grey);
+}
+
+.art-panel {
+  fill: var(--panel);
+}
+
+.art-ink {
+  fill: var(--ink-black);
+}
+
+.art-line {
+  fill: none;
+  stroke: var(--ink-black);
+  stroke-width: 5;
+}
+
+.art-mould {
+  fill: none;
+  stroke: #6b5340;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+.art-glint {
+  fill: none;
+  stroke: var(--glint);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.cover-pack {
+  fill: #3d2a1e;
+  stroke: #0c0705;
+  stroke-width: 3;
+}
+
+.reel-hub {
+  transform: rotate(var(--spin, 0deg));
+  transform-origin: 0 0;
+}
+
+.hub-ring {
+  fill: var(--glint);
+}
+
+.hub-hole {
+  fill: var(--ink-black);
+}
+
+.intro-title,
+.cassette-side,
+.cassette-length {
+  position: absolute;
   margin: 0;
-  font-family: var(--pixel);
-  font-weight: 700;
-  /* Pixelify draws on an 11px grid: 88px puts every font pixel on exactly 8
-     screen pixels, so the strokes stay even instead of lumpy. Eased down only
-     where one line would not otherwise fit. */
-  font-size: min(88px, 10.5vw);
+  color: var(--ink-black);
+  font-family: var(--font-label);
+  font-weight: 400;
   line-height: 1;
-  letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
-  color: #f6eedf;
-  /* Lifts the type off the brightest parts of the room without a box. */
-  text-shadow: 0 2px 28px rgba(0, 0, 0, 0.45);
 }
 
-.intro-lead {
-  margin: 24px 0 0;
-  font-family: var(--readable);
-  font-size: 24px;
-  line-height: 1.4;
-  color: #e2d6c1;
-  text-wrap: balance;
-  text-shadow: 0 1px 18px rgba(0, 0, 0, 0.5);
+.intro-title {
+  inset: 9.9cqw 0 auto;
+  font-size: 8.4cqw;
+  text-align: center;
 }
 
+.cassette-side {
+  left: 10.6cqw;
+  top: 10.6cqw;
+  font-size: 7cqw;
+}
+
+.cassette-length {
+  left: 70cqw;
+  top: 41.2cqw;
+  width: 10.4cqw;
+  color: var(--glint);
+  font-size: 4.8cqw;
+  text-align: center;
+}
+
+/* The key between the reels: raised, so it reads as something to press. */
 .intro-start {
+  --lift: max(4px, 0.95cqw);
+  position: absolute;
+  left: 34.5cqw;
+  top: 21.4cqw;
+  width: 31cqw;
+  height: 12.2cqw;
   appearance: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  height: 60px;
-  margin-top: 48px;
-  padding: 0 32px;
+  /* The typewriter face sits high in its line. */
+  padding: 0.22em 1cqw 0;
   border: 0;
-  border-radius: 4px;
-  box-shadow: none;
-  background: #d9b67a;
-  color: #1a130c;
-  font-family: var(--pixel);
-  /* 16.5px keeps Pixelify's pixels whole on retina screens. */
-  font-size: 16.5px;
-  letter-spacing: 0.1em;
+  border-radius: 1cqw;
+  background: var(--amber);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 240, 200, 0.65),
+    0 var(--lift) 0 var(--amber-side),
+    0 calc(var(--lift) + 5px) 10px rgba(0, 0, 0, 0.55);
+  color: var(--ink-black);
+  font-family: var(--font-label);
+  font-size: max(14px, 3.7cqw);
+  line-height: 1.05;
   text-transform: uppercase;
   cursor: pointer;
-  transition: background-color 0.15s ease;
+  transition:
+    transform 0.12s ease,
+    background-color 0.12s ease,
+    box-shadow 0.12s ease;
 }
 
-.intro-start::before {
+.intro-start span {
+  white-space: nowrap;
+}
+
+/* A thumb-sized target, though the key itself is short on a phone. */
+.intro-start::after {
   content: "";
-  flex: none;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: #c2412d;
+  position: absolute;
+  inset: -8px 0;
 }
 
 .intro-start:hover {
-  background: #e3c48d;
+  background: var(--amber-lit);
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 240, 200, 0.75),
+    0 calc(var(--lift) + 2px) 0 var(--amber-side),
+    0 calc(var(--lift) + 9px) 14px rgba(0, 0, 0, 0.55);
 }
 
-/* A ring that hugs the button, with no dark gap between them. */
+.intro-start:active,
+.is-reeling .intro-start {
+  background: var(--amber);
+  transform: translateY(var(--lift));
+  box-shadow:
+    inset 0 2px 0 rgba(255, 240, 200, 0.4),
+    0 0 0 var(--amber-side);
+}
+
+.is-reeling .intro-start {
+  cursor: default;
+}
+
 .intro-start:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px #f6eedf;
+  outline: 3px solid var(--glint);
+  outline-offset: 3px;
 }
 
+/* Clear of the tape pooled under the cassette. */
 .intro-look {
-  margin-top: 22px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: min(17.5rem, 42vw, 33vh);
+  padding: 0 12px;
   font-family: var(--readable);
   font-size: 18px;
-  color: #bfb29b;
+  color: #f4e8d2;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 5px;
-  transition: color 0.15s ease;
+  text-shadow: 0 1px 10px rgba(10, 5, 2, 0.8);
+  transition: opacity 0.25s ease;
 }
 
-.intro-look:hover {
-  color: #f3e9d7;
-}
-
+.intro-look:hover,
 .intro-look:focus-visible {
   outline: none;
-  color: #f3e9d7;
+  box-shadow: none;
+  color: #fff;
   text-decoration-thickness: 2px;
 }
 
-@media (max-width: 599.98px) {
-  .intro {
-    padding: 1.5rem 28px;
-  }
-
-  .intro-content {
-    width: 100%;
-  }
-
-  .intro-title {
-    /* 5 screen pixels per font pixel. */
-    font-size: 55px;
-    white-space: normal;
-  }
-
-  /* Always "MAKE A" / "TAPE." on a phone. */
-  .intro-title-end {
-    display: block;
-  }
-
-  .intro-lead {
-    margin-top: 20px;
-    font-size: 19px;
-  }
-
-  .intro-start {
-    width: 100%;
-    height: 56px;
-    margin-top: 40px;
-    font-size: 16.5px;
-  }
-
-  /* A 44px tap target; the text still sits 12px under the button's box. */
-  .intro-look {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    margin-top: 12px;
-    padding: 0 12px;
-    font-size: 17px;
-  }
+.is-reeling .intro-look {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .btn-primary {
@@ -1706,10 +1816,466 @@ canvas {
 
 }
 
+/* The new-tape screen: one big cassette with desk to spare around it. */
+.tape-overlay {
+  overflow: hidden auto;
+  align-items: normal;
+  animation: tape-fade 0.25s ease both;
+  background: rgba(20, 13, 8, 0.58);
+  backdrop-filter: blur(10px);
+}
+
+@keyframes tape-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.tape-desk {
+  width: min(54rem, 100%, 118vh);
+  margin: auto;
+}
+
+.tape-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: min(35rem, 76vh);
+  padding: 2.4rem 2.6rem 0;
+  border-radius: 1.6rem;
+  background: var(--shell);
+  box-shadow:
+    inset 0 2px 0 -0.5px rgba(240, 221, 184, 0.5),
+    0 10px 0 var(--side),
+    0 2rem 3rem rgba(10, 5, 2, 0.5);
+}
+
+/* The same lamplight as on the cover. */
+.tape-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(135deg, rgba(255, 207, 138, 0.16), rgba(255, 207, 138, 0.02) 45%, rgba(10, 4, 2, 0.26));
+  pointer-events: none;
+}
+
+.tape-screw {
+  position: absolute;
+  width: 1.5rem;
+}
+
+.tape-screw.is-tl,
+.tape-screw.is-tr {
+  top: 0.7rem;
+}
+
+.tape-screw.is-bl,
+.tape-screw.is-br {
+  bottom: 0.7rem;
+}
+
+.tape-screw.is-tl,
+.tape-screw.is-bl {
+  left: 0.7rem;
+}
+
+.tape-screw.is-tr,
+.tape-screw.is-br {
+  right: 0.7rem;
+}
+
+.tape-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0.8rem;
+  background: var(--paper-grey);
+  color: var(--ink-black);
+}
+
+.tape-shell.is-drop {
+  outline: 3px dashed var(--glint);
+  outline-offset: 6px;
+}
+
+.is-dropping .tape-shell {
+  animation: tape-drop 0.8s both;
+}
+
+.is-dropping .tape-notes {
+  animation: tape-fade 0.3s 0.5s ease both;
+}
+
+@keyframes tape-drop {
+  0% {
+    transform: translateY(-120vh) rotate(-62deg);
+    animation-timing-function: cubic-bezier(0.45, 0.2, 0.85, 0.75);
+  }
+  52% {
+    transform: translateY(0) rotate(2.4deg);
+    animation-timing-function: ease-out;
+  }
+  68% {
+    transform: translateY(-16px) rotate(-1deg);
+    animation-timing-function: ease-in;
+  }
+  84% {
+    transform: translateY(0) rotate(0.5deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.tape-label {
+  margin-top: 0.55rem;
+  padding: 0.5rem 1.4rem 0.3rem;
+  border-top: 3px solid var(--ink-black);
+  text-align: center;
+}
+
+.tape-name {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  caret-color: var(--ink-black);
+  font-family: var(--font-label);
+  font-size: 34px;
+  text-transform: uppercase;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.tape-name::placeholder {
+  color: #75624b;
+}
+
+.tape-name:focus {
+  outline: none;
+  box-shadow: 0 2px 0 var(--ink-black);
+}
+
+.tape-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4rem;
+  font-family: var(--readable);
+  font-size: 17px;
+}
+
+.tape-date select {
+  appearance: none;
+  field-sizing: content;
+  min-height: 2.75rem;
+  margin-right: 0.8rem;
+  padding: 0 1rem 0 0;
+  border: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath fill='%23161415' d='M0 0h10v2H8v2H6v2H4V4H2V2H0z'/%3E%3C/svg%3E")
+    right center / 10px no-repeat;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tape-date select:hover {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.tape-date select:focus-visible {
+  outline: 2px solid var(--ink-black);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.tape-date option {
+  background: var(--paper-grey);
+  color: var(--ink-black);
+}
+
+.tape-window {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.4rem;
+  min-height: 13rem;
+  padding: 1.1rem 1.4rem;
+  border: solid var(--ink-black);
+  border-width: 3px 0;
+  background: var(--shell);
+}
+
+.reel-pack {
+  fill: #3d2a1e;
+  stroke: #0c0705;
+  stroke-width: 1;
+}
+
+.tape-window .reel {
+  width: 100%;
+  max-height: 100%;
+}
+
+.tape-window .reel-hub {
+  transition: transform 0.7s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+
+.tape-window .reel-pack {
+  transition: r 0.7s ease;
+}
+
+.is-winding .reel-hub {
+  animation: reel-wind 0.9s linear infinite;
+}
+
+@keyframes reel-wind {
+  to {
+    transform: rotate(calc(var(--spin, 0deg) - 360deg));
+  }
+}
+
+.tape-window .album-frame {
+  min-height: 0;
+  align-self: stretch;
+  border: 0;
+  border-radius: 0.5rem;
+}
+
+.tape-window .album-frame-inner,
+.tape-window .album-frame img,
+.tape-window .album-photo-empty {
+  background: #efe3cd;
+}
+
+.tape-window .album-frame img {
+  background: var(--ink-black);
+}
+
+.tape-window .album-photo-empty {
+  outline: none;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.tape-window .album-photo-empty-title {
+  font-family: var(--font-label);
+  font-size: 22px;
+  text-transform: uppercase;
+  color: var(--ink-black);
+}
+
+.tape-window .album-photo-empty:hover:not(:disabled) .album-photo-empty-title {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+.tape-window .album-photo-empty:focus-visible {
+  outline: 2px solid var(--ink-black);
+  outline-offset: -8px;
+}
+
+.tape-window .album-photo-empty-sub {
+  font-size: 16px;
+  color: #5c4a36;
+}
+
+.tape-window .album-photo-remove {
+  border: 0;
+  border-radius: 50%;
+}
+
+.tape-strip {
+  margin-top: 0.4rem;
+  padding: 0.7rem 1.4rem 0.8rem;
+  border-top: 3px solid var(--ink-black);
+}
+
+.tape-strip:empty {
+  min-height: 2.2rem;
+}
+
+.tape-strip .album-thumbs {
+  grid-template-rows: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 4.6rem;
+  gap: 6px;
+}
+
+.tape-strip .album-thumb {
+  border: 0;
+  border-radius: 0.3rem;
+  background: var(--ink-black);
+}
+
+.tape-strip .album-thumb.is-empty button {
+  background: var(--ink-black);
+  color: var(--glint);
+}
+
+.tape-strip .album-thumb:not(.is-selected, .is-empty) {
+  opacity: 0.55;
+}
+
+.tape-strip .album-thumb.is-selected {
+  box-shadow: none;
+}
+
+/* The raised block along the bottom edge, drawn as a line like on the cover. */
+.tape-foot {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 0.6rem;
+  width: min(27rem, 82%);
+  margin: 0.9rem auto 0;
+  padding: 0.7rem 2.4rem 0.7rem;
+  background: #6b5340;
+  clip-path: polygon(5% 0, 95% 0, 100% 100%, 0 100%);
+}
+
+.tape-foot::before {
+  content: "";
+  position: absolute;
+  inset: 3px 3px 0;
+  background: var(--shell);
+  clip-path: inherit;
+}
+
+.tape-foot .album-prompt {
+  position: relative;
+  justify-content: center;
+  flex: 1;
+  padding-block: 0.8rem 0.55rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: none;
+  color: var(--glint);
+  font-family: var(--font-label);
+  font-size: 17px;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tape-foot .album-key {
+  display: none;
+}
+
+.tape-foot .album-prompt:hover:not(:disabled) {
+  background: none;
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.tape-foot .album-prompt.is-primary:not(:disabled) {
+  background: var(--amber);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 240, 200, 0.65),
+    0 4px 0 var(--amber-side);
+  color: var(--ink-black);
+  text-decoration: none;
+}
+
+.tape-foot .album-prompt.is-primary:hover:not(:disabled) {
+  background: var(--amber-lit);
+}
+
+.tape-foot .album-prompt.is-primary:disabled {
+  background: none;
+  opacity: 1;
+  color: #a18d72;
+}
+
+.tape-foot .album-prompt:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+  box-shadow: none;
+}
+
+.tape-notes {
+  min-height: 3.4rem;
+  padding-top: 1.6rem;
+  text-align: center;
+}
+
+.tape-notes .album-note {
+  color: #f4e8d2;
+  text-shadow: 0 1px 10px rgba(10, 5, 2, 0.8);
+}
+
+.tape-notes .album-note.is-error {
+  color: #ffb9ae;
+}
+
+@media (max-width: 760px) {
+  .tape-shell {
+    min-height: 0;
+    padding: 2rem 1rem 0;
+  }
+
+  .tape-screw {
+    width: 1.1rem;
+  }
+
+  .tape-screw.is-tl,
+  .tape-screw.is-tr {
+    top: 0.45rem;
+  }
+
+  .tape-label {
+    padding-inline: 0.8rem;
+  }
+
+  .tape-name {
+    font-size: 24px;
+  }
+
+  .tape-meta {
+    gap: 0.6rem;
+  }
+
+  .tape-count-unit {
+    display: none;
+  }
+
+  .tape-window {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.8fr) minmax(0, 1fr);
+    gap: 0.6rem;
+    height: 14rem;
+    padding: 0.9rem 0.6rem;
+  }
+
+  .tape-strip {
+    padding-inline: 0.8rem;
+  }
+
+  .tape-foot {
+    padding-inline: 1.4rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .intro,
-  .intro-content {
+  .intro-tape,
+  .intro-content,
+  .tape-overlay,
+  .is-winding .reel-hub {
     animation: none;
+    transition: none;
+  }
+
+  .tape-window .reel-hub,
+  .tape-window .reel-pack {
     transition: none;
   }
 }

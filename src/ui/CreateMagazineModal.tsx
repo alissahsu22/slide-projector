@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type ChangeEvent,
-  type CSSProperties,
   type DragEvent,
 } from 'react';
 import { MAX_PHOTOS } from '../lib/images/imageConfig';
@@ -15,8 +14,8 @@ import type { ProcessedPhoto } from '../lib/images/types';
 import { objectUrlFor, revokeObjectUrl } from '../media/objectUrls';
 import { persistUserCollection } from '../storage/collectionService';
 import { addArrivingCollection, setCreateOpen } from '../state/store';
-import { AlbumLayout } from './AlbumLayout';
 import { albumSlotCount } from './albumSlots';
+import { TapeLayout } from './TapeLayout';
 import { useCoarsePointer } from './useCoarsePointer';
 
 const MONTHS = [
@@ -132,7 +131,7 @@ export function CreateMagazineModal({ open }: Props) {
     if (!open) return;
     setClosing(false);
     // Choosing photos is the first thing to do, so it takes focus first.
-    const id = window.setTimeout(() => pickRef.current?.focus(), 40);
+    const id = window.setTimeout(() => pickRef.current?.focus({ preventScroll: true }), 40);
     return () => window.clearTimeout(id);
   }, [open]);
 
@@ -371,14 +370,9 @@ export function CreateMagazineModal({ open }: Props) {
 
   if (!open && !closing) return null;
 
-  const progressPercent =
-    progress && progress.total > 0
-      ? Math.round((progress.done / progress.total) * 100)
-      : 0;
   const selected =
     photos.find((photo) => photo.key === selectedKey) ?? photos[0] ?? null;
   const slotCount = albumSlotCount(photos.length, MAX_PHOTOS);
-  const columns = Math.max(8, Math.ceil(slotCount / 2));
   const canAdd = photos.length < MAX_PHOTOS && !saving;
   const missing = [
     !title.trim() && 'a name',
@@ -386,14 +380,20 @@ export function CreateMagazineModal({ open }: Props) {
   ].filter((item): item is string => Boolean(item));
 
   return (
-    <AlbumLayout
+    <TapeLayout
       closing={closing}
-      heading="Add a tape"
+      heading="Make a tape"
       titleId={titleId}
       dropActive={dropActive}
+      filled={photos.length / MAX_PHOTOS}
+      turns={photos.length}
+      winding={processing}
       onBackdropMouseDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (Date.now() < ignoreBackdropUntil.current) return;
+        // There is a lot of open desk around the cassette, so a stray click
+        // there must not throw away a tape someone has started.
+        if (photos.length || title.trim()) return;
         close();
       }}
       onDragOver={onWellDragOver}
@@ -462,27 +462,24 @@ export function CreateMagazineModal({ open }: Props) {
           )}
         </>
       }
-      info={
+      label={
         <>
-          <h3 className="album-info-title">Details</h3>
-          <label className="album-row">
-            <span>Name</span>
-            <input
-              ref={titleRef}
-              type="text"
-              value={title}
-              maxLength={48}
-              placeholder="Name this tape"
-              autoComplete="off"
-              onChange={(event) => {
-                setTitle(event.target.value);
-                if (fieldError) setFieldError(null);
-              }}
-            />
-          </label>
-          <div className="album-row">
-            <span>Date</span>
-            <div className="album-date">
+          <input
+            ref={titleRef}
+            className="tape-name"
+            type="text"
+            value={title}
+            maxLength={48}
+            placeholder="Name this tape"
+            aria-label="Name"
+            autoComplete="off"
+            onChange={(event) => {
+              setTitle(event.target.value);
+              if (fieldError) setFieldError(null);
+            }}
+          />
+          <div className="tape-meta">
+            <div className="tape-date">
               <select
                 value={month}
                 aria-label="Month"
@@ -506,20 +503,18 @@ export function CreateMagazineModal({ open }: Props) {
                 ))}
               </select>
             </div>
-          </div>
-          <div className="album-row">
-            <span>Memories</span>
-            <em>
+            <span className="tape-count">
               {photos.length} / {MAX_PHOTOS}
-              {readyPhotos.length !== photos.length
-                ? ` · ${readyPhotos.length} ready`
-                : ''}
-            </em>
+              <span className="tape-count-unit"> memories</span>
+            </span>
           </div>
+        </>
+      }
+      notes={
+        <>
           {progress && (
             <p className="album-note">
               Preparing… {progress.done} / {progress.total}
-              {progress.total > 0 ? ` — ${progressPercent}%` : ''}
             </p>
           )}
           {missing.length > 0 && !progress && (
@@ -537,57 +532,47 @@ export function CreateMagazineModal({ open }: Props) {
       }
       strip={
         photos.length === 0 ? undefined : (
-          <div className="album-thumbs-wrap">
-            <ul
-              className="album-thumbs"
-              style={
-                {
-                  gridTemplateColumns: `repeat(${columns}, minmax(4.05rem, 1fr))`,
-                  '--rows': slotCount > columns ? 2 : 1,
-                } as CSSProperties
-              }
-            >
-              {Array.from({ length: slotCount }, (_, index) => {
-                const photo = photos[index];
-                if (!photo) {
-                  return (
-                    <li key={`empty-${index}`} className="album-thumb is-empty">
-                      <button
-                        type="button"
-                        disabled={!canAdd}
-                        onClick={openPicker}
-                        aria-label="Add more memories"
-                      >
-                        +
-                      </button>
-                    </li>
-                  );
-                }
-                const isSelected = (selected?.key ?? null) === photo.key;
-                return (
-                  <li
-                    key={photo.key}
-                    className={`album-thumb ${photo.status} ${isSelected ? 'is-selected' : ''}`}
-                    draggable={photo.status === 'ready'}
-                    onClick={() => setSelectedKey(photo.key)}
-                    onDragStart={onThumbDragStart(index)}
-                    onDragOver={onThumbDragOver(index)}
-                    onDragEnd={() => {
-                      dragIndex.current = null;
-                    }}
+          <ul className="album-thumbs">
+          {Array.from({ length: slotCount }, (_, index) => {
+            const photo = photos[index];
+            if (!photo) {
+              return (
+                <li key={`empty-${index}`} className="album-thumb is-empty">
+                  <button
+                    type="button"
+                    disabled={!canAdd}
+                    onClick={openPicker}
+                    aria-label="Add more memories"
                   >
-                    {photo.thumbUrl ? (
-                      <img src={photo.thumbUrl} alt={photo.fileName} draggable={false} />
-                    ) : (
-                      <span className="album-thumb-ph">
-                        {photo.status === 'error' ? 'Error' : '…'}
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+                    +
+                  </button>
+                </li>
+              );
+            }
+            const isSelected = (selected?.key ?? null) === photo.key;
+            return (
+              <li
+                key={photo.key}
+                className={`album-thumb ${photo.status} ${isSelected ? 'is-selected' : ''}`}
+                draggable={photo.status === 'ready'}
+                onClick={() => setSelectedKey(photo.key)}
+                onDragStart={onThumbDragStart(index)}
+                onDragOver={onThumbDragOver(index)}
+                onDragEnd={() => {
+                  dragIndex.current = null;
+                }}
+              >
+                {photo.thumbUrl ? (
+                  <img src={photo.thumbUrl} alt={photo.fileName} draggable={false} />
+                ) : (
+                  <span className="album-thumb-ph">
+                    {photo.status === 'error' ? 'Error' : '…'}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+          </ul>
         )
       }
     />
