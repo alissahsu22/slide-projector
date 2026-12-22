@@ -1326,31 +1326,19 @@ canvas {
   fill: var(--paper-grey);
 }
 
-.art-panel {
-  fill: var(--panel);
+.art-rule {
+  stroke: rgba(90, 60, 30, 0.45);
+  stroke-width: 2.5;
 }
 
 .art-ink {
   fill: var(--ink-black);
 }
 
-.art-line {
-  fill: none;
-  stroke: var(--ink-black);
-  stroke-width: 5;
-}
-
 .art-mould {
   fill: none;
   stroke: #6b5340;
   stroke-width: 3.5;
-  stroke-linecap: round;
-}
-
-.art-glint {
-  fill: none;
-  stroke: var(--glint);
-  stroke-width: 4;
   stroke-linecap: round;
 }
 
@@ -1373,38 +1361,18 @@ canvas {
   fill: var(--ink-black);
 }
 
-.intro-title,
-.cassette-side,
-.cassette-length {
+.intro-title {
   position: absolute;
+  inset: 9.6cqw 0 auto;
   margin: 0;
   color: var(--ink-black);
   font-family: var(--font-label);
+  font-size: 8.6cqw;
   font-weight: 400;
   line-height: 1;
+  text-align: center;
   text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.intro-title {
-  inset: 9.9cqw 0 auto;
-  font-size: 8.4cqw;
-  text-align: center;
-}
-
-.cassette-side {
-  left: 10.6cqw;
-  top: 10.6cqw;
-  font-size: 7cqw;
-}
-
-.cassette-length {
-  left: 70cqw;
-  top: 41.2cqw;
-  width: 10.4cqw;
-  color: var(--glint);
-  font-size: 4.8cqw;
-  text-align: center;
+  rotate: -0.45deg;
 }
 
 /* The key between the reels: raised, so it reads as something to press. */
@@ -1419,12 +1387,10 @@ canvas {
   /* The typewriter face sits high in its line. */
   padding: 0.22em 1cqw 0;
   border: 0;
-  border-radius: 1cqw;
+  border-radius: 0.5cqw;
   background: var(--amber);
   box-shadow:
-    inset 0 2px 0 rgba(255, 240, 200, 0.65),
-    0 var(--lift) 0 var(--amber-side),
-    0 calc(var(--lift) + 5px) 10px rgba(0, 0, 0, 0.55);
+    0 var(--lift) 0 var(--amber-side);
   color: var(--ink-black);
   font-family: var(--font-label);
   font-size: max(14px, 3.7cqw);
@@ -1452,9 +1418,7 @@ canvas {
   background: var(--amber-lit);
   transform: translateY(-2px);
   box-shadow:
-    inset 0 2px 0 rgba(255, 240, 200, 0.75),
-    0 calc(var(--lift) + 2px) 0 var(--amber-side),
-    0 calc(var(--lift) + 9px) 14px rgba(0, 0, 0, 0.55);
+    0 calc(var(--lift) + 2px) 0 var(--amber-side);
 }
 
 .intro-start:active,
@@ -1462,7 +1426,6 @@ canvas {
   background: var(--amber);
   transform: translateY(var(--lift));
   box-shadow:
-    inset 0 2px 0 rgba(255, 240, 200, 0.4),
     0 0 0 var(--amber-side);
 }
 
@@ -1845,19 +1808,8 @@ canvas {
   border-radius: 1.6rem;
   background: var(--shell);
   box-shadow:
-    inset 0 2px 0 -0.5px rgba(240, 221, 184, 0.5),
     0 10px 0 var(--side),
     0 2rem 3rem rgba(10, 5, 2, 0.5);
-}
-
-/* The same lamplight as on the cover. */
-.tape-shell::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(135deg, rgba(255, 207, 138, 0.16), rgba(255, 207, 138, 0.02) 45%, rgba(10, 4, 2, 0.26));
-  pointer-events: none;
 }
 
 .tape-screw {
@@ -1889,8 +1841,6 @@ canvas {
   flex: 1;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  border-radius: 0.8rem;
   background: var(--paper-grey);
   color: var(--ink-black);
 }
@@ -1930,9 +1880,7 @@ canvas {
 }
 
 .tape-label {
-  margin-top: 0.55rem;
-  padding: 0.5rem 1.4rem 0.3rem;
-  border-top: 3px solid var(--ink-black);
+  padding: 0.8rem 1.4rem 0.3rem;
   text-align: center;
 }
 
@@ -2092,9 +2040,7 @@ canvas {
 }
 
 .tape-strip {
-  margin-top: 0.4rem;
-  padding: 0.7rem 1.4rem 0.8rem;
-  border-top: 3px solid var(--ink-black);
+  padding: 0.8rem 1.4rem;
 }
 
 .tape-strip:empty {
@@ -2179,7 +2125,6 @@ canvas {
 .tape-foot .album-prompt.is-primary:not(:disabled) {
   background: var(--amber);
   box-shadow:
-    inset 0 2px 0 rgba(255, 240, 200, 0.65),
     0 4px 0 var(--amber-side);
   color: var(--ink-black);
   text-decoration: none;

@@ -6,6 +6,7 @@ import { setCreateOpen, setEntered, useExperience } from '../state/store';
 import { focusRoom, ROOM_ID } from './roomFocus';
 import { CassetteArt } from './CassetteArt';
 import { coverPackRadius } from './coverPack';
+import { filmPhotos } from './filmPhotos';
 import { drawLooseTape } from './looseTape';
 import { setTapeDropping, tipPose } from './tapeTumble';
 import { useDialogFocus } from './useDialogFocus';
@@ -82,7 +83,7 @@ export function Intro() {
     function draw(time: number) {
       const { reeled, x, y, deg } = motion.current;
       pen.clearRect(0, 0, sheet.width, sheet.height);
-      drawLooseTape(pen, { ...center, width, reeled, time });
+      drawLooseTape(pen, photos, { ...center, width, reeled, time });
       const radius = String(coverPackRadius(reeled));
       packs?.forEach((pack) => pack.setAttribute('r', radius));
       if (cassette) {
@@ -91,9 +92,10 @@ export function Intro() {
       }
     }
 
+    const still = reducedMotion();
+    const photos = filmPhotos(still ? () => draw(0) : undefined);
     measure();
     draw(0);
-    const still = reducedMotion();
     const onResize = () => {
       measure();
       if (still) draw(0);
@@ -258,12 +260,6 @@ export function Intro() {
             <p className="sr-only" id="intro-lead">
               Save your memories as tapes you can watch.
             </p>
-            <span className="cassette-side" aria-hidden="true">
-              A
-            </span>
-            <span className="cassette-length" aria-hidden="true">
-              50
-            </span>
             <button type="button" className="intro-start" onClick={() => choose('tape')}>
               <span>Make a</span> <span>tape</span>
             </button>

@@ -1,39 +1,31 @@
+import { publicUrl } from '../lib/publicUrl';
 import { SPILLED } from './coverPack';
 import { Hub, Screw } from './Hub';
 
-/** The opening cassette: a dark shell with a striped paper label. */
+/** The opening cassette: a dark shell with a paper label. */
 export function CassetteArt() {
   return (
     <svg className="cassette-art" viewBox="0 0 1000 630" aria-hidden="true" focusable="false">
       <defs>
-        {/* Lamplight from the upper left, the way it falls across the room. */}
-        <linearGradient id="cassette-lamp" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffcf8a" stopOpacity="0.2" />
-          <stop offset="0.45" stopColor="#ffcf8a" stopOpacity="0.03" />
-          <stop offset="1" stopColor="#0a0402" stopOpacity="0.34" />
-        </linearGradient>
+        {/* Paper tooth, so the label isn't a flat fill. */}
+        <pattern id="cassette-grain" width="256" height="256" patternUnits="userSpaceOnUse">
+          <image href={publicUrl('paper-grain.webp')} width="256" height="256" />
+        </pattern>
         <clipPath id="cassette-panel">
-          <rect x="186" y="186" width="628" height="188" />
-        </clipPath>
-        <clipPath id="cassette-label">
-          <rect x="78" y="62" width="844" height="400" rx="16" />
+          <rect x="186" y="186" width="628" height="188" rx="94" />
         </clipPath>
       </defs>
 
       <rect className="art-side" y="18" width="1000" height="630" rx="24" />
       <rect className="art-shell" width="1000" height="630" rx="24" />
 
-      <path className="art-glint" d="M24 2H976" />
-
-      <g clipPath="url(#cassette-label)">
+      {/* Stuck on by hand, so not quite square to the shell. */}
+      <g transform="rotate(-0.45 500 260)">
         <rect className="art-paper" x="78" y="62" width="844" height="400" />
-        <path className="art-line" d="M78 80H922M78 384H922M78 397H922" />
-        <rect className="art-panel" x="78" y="186" width="844" height="188" />
-        <rect className="art-shell" x="186" y="186" width="628" height="188" />
-        <path className="art-line" d="M78 186H922M78 374H922M186 186V374M814 186V374" />
-        <rect className="art-ink" x="700" y="397" width="104" height="65" />
+        <rect x="78" y="62" width="844" height="400" fill="url(#cassette-grain)" />
+        <path className="art-rule" d="M78 398H922" />
       </g>
-
+      <rect className="art-shell" x="186" y="186" width="628" height="188" rx="94" />
       <g clipPath="url(#cassette-panel)">
         <circle className="cover-pack" cx="262" cy="280" r={SPILLED} />
         <circle className="cover-pack" cx="738" cy="280" r={SPILLED} />
@@ -64,7 +56,6 @@ export function CassetteArt() {
           <Screw />
         </g>
       ))}
-      <rect width="1000" height="648" rx="24" fill="url(#cassette-lamp)" />
     </svg>
   );
 }

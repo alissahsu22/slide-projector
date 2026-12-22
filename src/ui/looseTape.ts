@@ -13,10 +13,12 @@ type Strip = {
   heading: number;
   /** [length, degrees turned over it], clockwise positive. */
   bends: ReadonlyArray<readonly [number, number]>;
+  /** Runs mostly leftwards, so its photos are placed the other way round. */
+  leftward?: boolean;
 };
 
 const STRIPS: Strip[] = [
-  { x: -22, y: 24, heading: 90, bends: [[14, 0], [32, 100], [20, 8], [38, 150]] },
+  { x: -22, y: 24, heading: 90, bends: [[14, 0], [32, 100], [20, 8], [38, 150]], leftward: true },
   {
     x: -10,
     y: 24,
@@ -39,13 +41,13 @@ const HOLE_ROWS = [
   [-0.88, -0.66],
   [0.66, 0.88],
 ] as const;
-const FRAME_EVERY = 12;
-const FRAME_LENGTH = 10.5;
-const FRAME_ROW = [-0.5, 0.5] as const;
+const FRAME_EVERY = 10.5;
+const FRAME_LENGTH = 9.4;
+const FRAME_ROW = [-0.55, 0.55] as const;
 
-/** The dark, exposed side with its frames, and the pale paper-like back. */
-const FRONT = { film: '#1d140e', hole: '#d8c4a0', frame: '#8c6236', edge: '#0c0705' };
-const BACK = { film: '#ecdcbf', hole: '#8d6f4b', frame: null, edge: '#1a110b' };
+/** The dark side with its photos, and the pale paper-like back. */
+const FRONT = { film: '#17110d', hole: '#cbb894', frame: '#2c211a', edge: '#0c0705' };
+const BACK = { film: '#e4d5b8', hole: '#7d6446', frame: null, edge: '#1a110b' };
 
 /**
  * Walks the strip a unit at a time. Each bend eases in and out of its turn, so
@@ -91,6 +93,7 @@ export type LooseTapeFrame = {
 
 export function drawLooseTape(
   ctx: CanvasRenderingContext2D,
+  photos: HTMLImageElement[],
   { x, y, width, reeled, time }: LooseTapeFrame,
 ): void {
   ctx.save();
@@ -156,17 +159,51 @@ export function drawLooseTape(
       ctx.fill();
     };
 
+    /** Prints the photos into the frames, a thin slice at a time so they bend. */
+    const print = (from: number, to: number) => {
+      const leftward = STRIPS[strip]?.leftward;
+      const tall = FRAME_ROW[1] - FRAME_ROW[0];
+      for (let m = Math.floor((from + slid) / FRAME_EVERY); m * FRAME_EVERY < to + slid; m++) {
+        const photo = photos[(m + strip * 5) % photos.length];
+        if (!photo?.naturalWidth) continue;
+        const start = m * FRAME_EVERY - slid;
+        // Cover the frame, keeping the middle of the photo.
+        const shape = FRAME_LENGTH / (tall * SWEEP_Y);
+        const w = Math.min(photo.naturalWidth, photo.naturalHeight * shape);
+        const h = w / shape;
+        const left = (photo.naturalWidth - w) / 2;
+        const top = (photo.naturalHeight - h) / 2;
+        for (let s = Math.max(from, start); s < Math.min(to, start + FRAME_LENGTH); s++) {
+          const end = Math.min(s + 1, to, start + FRAME_LENGTH);
+          const [ax, ay] = along(points, s);
+          const [bx, by] = along(points, end);
+          const cut = w / FRAME_LENGTH;
+          const sx = leftward ? left + w - (end - start) * cut : left + (s - start) * cut;
+          const [ox, oy, dx, dy] = leftward ? [bx, by, ax - bx, ay - by] : [ax, ay, bx - ax, by - ay];
+          ctx.save();
+          ctx.transform(dx, dy, SWEEP_X * tall, SWEEP_Y * tall, ox + SWEEP_X * FRAME_ROW[0], oy + SWEEP_Y * FRAME_ROW[0]);
+          // A hair wider than its slot, so no seams show between slices.
+          ctx.drawImage(photo, sx, top, Math.max(0.5, (end - s) * cut), h, 0, 0, 1.06, 1);
+          ctx.restore();
+        }
+      }
+    };
+
     // Drawn a face at a time. A face ends where the strip turns over, which is
     // before it can cross itself, so later faces simply lie on earlier ones.
     let from = 0;
     for (let i = 1; i < points.length; i++) {
       if (i + 1 < points.length && isBack(i + 1) === isBack(i)) continue;
-      const look = isBack(i) ? BACK : FRONT;
+      const photoSide = isBack(i) !== Boolean(STRIPS[strip]?.leftward);
+      const look = photoSide ? FRONT : BACK;
       ctx.beginPath();
       patch(from, i, -1, 1);
       ctx.fillStyle = look.film;
       ctx.fill();
-      if (look.frame) row(from, i, FRAME_EVERY, FRAME_LENGTH, FRAME_ROW, look.frame);
+      if (look.frame) {
+        row(from, i, FRAME_EVERY, FRAME_LENGTH, FRAME_ROW, look.frame);
+        print(from, i);
+      }
       for (const holes of HOLE_ROWS) row(from, i, HOLE_EVERY, HOLE_LENGTH, holes, look.hole);
       ctx.beginPath();
       for (const v of [-1, 1]) {
