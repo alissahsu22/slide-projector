@@ -6,8 +6,8 @@ import { publicUrl } from '../lib/publicUrl';
 const PLUSH_URL = publicUrl('models/plush_unicorn.glb');
 /** Sitting height in metres — a chunky floor toy, not a life-size horse. */
 const PLUSH_HEIGHT = 0.5;
-/** On the carpet, just right of the table, facing back into the room. y is lift off the floor. */
-const PLUSH_POS = { x: 1.92, y: -0.05, z: -2.85 };
+/** On the carpet against the back wall, left of the doorway so the doorway mist never draws over it. y is lift off the floor. */
+const PLUSH_POS = { x: 1.0, y: -0.05, z: -3.55 };
 const PLUSH_ROT = { x:-1.4, y: Math.PI * 1.0, z: 0.8 };
 
 useGLTF.preload(PLUSH_URL);
