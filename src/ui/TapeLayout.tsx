@@ -19,6 +19,8 @@ const DROP_MS = 800;
 
 type Props = {
   closing: boolean;
+  /** Leaves by falling off the screen, on its way to the crate. */
+  dropOut: boolean;
   titleId: string;
   heading: string;
   dropActive: boolean;
@@ -54,6 +56,7 @@ function TapeScrews() {
 /** The new-tape dialog, laid out as the cassette being made. */
 export function TapeLayout({
   closing,
+  dropOut,
   titleId,
   heading,
   dropActive,
@@ -89,7 +92,7 @@ export function TapeLayout({
 
   return (
     <div
-      className={`create-overlay tape-overlay ${closing ? 'is-closing' : ''} ${dropping ? 'is-dropping' : ''}`}
+      className={`create-overlay tape-overlay ${closing ? 'is-closing' : ''} ${dropOut ? 'is-dropping-out' : ''} ${dropping ? 'is-dropping' : ''}`}
       role="presentation"
       onMouseDown={onBackdropMouseDown}
     >

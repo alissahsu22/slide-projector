@@ -8,7 +8,10 @@ import {
   requestInsert,
   setHovered,
 } from '../experience/controller';
+import { playSound } from '../audio/sounds';
 import { isCurationBusy } from '../experience/curation';
+import { joltCrate } from '../experience/crateJolt';
+import { prefersReducedMotion } from '../lib/motion';
 import { swipedRecently } from '../experience/crateScroll';
 import { beginDrag, dragState, isDragging } from '../experience/drag';
 import { buildHomePlan, writeMagazineHome } from '../experience/homes';
@@ -41,6 +44,10 @@ const DRAG_RATE = 18;
 /** Long moves bow upward, so a magazine crossing the room lifts on the way. */
 const ARC_PER_METER = 0.35;
 const MAX_ARC = 0.05;
+/** A new tape falls into the crate from just above the frame, leaning a little. */
+const DROP_HEIGHT = 0.46;
+const DROP_LEAN = -0.3;
+const DROP_DELAY = 0.15;
 
 const _euler = new THREE.Euler();
 const _quat = new THREE.Quaternion();
@@ -76,7 +83,6 @@ export function Cartridge({ collection }: Props) {
   const inserting = insertedId === collection.id;
   const arriving = arrivingId === collection.id;
   const curating = mode === 'CURATING';
-  const [fillCount, setFillCount] = useState(arriving ? 0 : collection.photos.length);
   const raisedIndex =
     inserting &&
     (mode === 'PLAYING' ||
@@ -121,9 +127,8 @@ export function Cartridge({ collection }: Props) {
       g.scale.setScalar(MAGAZINE_DOCK_SCALE);
       if (getState().arrivingId === collection.id) {
         g.userData.arriving = true;
-        g.position.set(home.x, home.y + 0.04, home.z);
-        g.rotation.set(home.rx, home.ry, home.rz);
-        g.scale.setScalar(MAGAZINE_DOCK_SCALE * 0.22);
+        g.position.set(home.x, home.y + DROP_HEIGHT, home.z);
+        g.rotation.set(home.rx, home.ry, home.rz + DROP_LEAN);
       } else {
         g.position.set(home.x, home.y, home.z);
         g.rotation.set(home.rx, home.ry, home.rz);
@@ -138,51 +143,38 @@ export function Cartridge({ collection }: Props) {
   }, [collection.id, inserting, arriving]);
 
   useEffect(() => {
-    if (!arriving) {
-      setFillCount(collection.photos.length);
-      return;
-    }
-    setFillCount(0);
-    const target = collection.photos.length;
-    const step = Math.max(1, Math.ceil(target / 10));
-    let n = 0;
-    const id = window.setInterval(() => {
-      n = Math.min(target, n + step);
-      setFillCount(n);
-      if (n >= target) window.clearInterval(id);
-    }, 90);
-    return () => window.clearInterval(id);
-  }, [arriving, collection.photos.length]);
-
-  useEffect(() => {
     if (!arriving) return;
     const g = group.current;
     const handle = sceneApi.cartridges.get(collection.id);
     if (!g || !handle) return;
     g.userData.arriving = true;
-    const tl = gsap.timeline({
-      onComplete: () => {
-        g.userData.arriving = false;
-        g.scale.setScalar(MAGAZINE_DOCK_SCALE);
-        clearArriving(collection.id);
-      },
-    });
-    tl.to(
-      g.scale,
-      {
-        x: MAGAZINE_DOCK_SCALE,
-        y: MAGAZINE_DOCK_SCALE,
-        z: MAGAZINE_DOCK_SCALE,
-        duration: 0.9,
-        ease: 'power2.out',
-      },
-      0,
-    );
-    tl.to(
-      g.position,
-      { y: handle.home.y, duration: 1.15, ease: 'power2.out' },
-      0,
-    );
+    const land = () => {
+      g.userData.arriving = false;
+      clearArriving(collection.id);
+      // Chosen as it lands, so PLAY is right there on the tape they just made.
+      const s = getState();
+      if (s.mode === 'CATALOG' && !s.insertedId) setCrateSelected(collection.id);
+    };
+    if (prefersReducedMotion()) {
+      g.position.y = handle.home.y;
+      g.rotation.z = handle.home.rz;
+      land();
+      return;
+    }
+    const floor = handle.home.y;
+    const rest = handle.home.rz;
+    const tl = gsap.timeline({ delay: DROP_DELAY, onComplete: land });
+    tl.to(g.position, { y: floor, duration: 0.4, ease: 'power2.in' }, 0)
+      .to(g.rotation, { z: rest + 0.05, duration: 0.4, ease: 'power1.in' }, 0)
+      .call(() => {
+        playSound('insert');
+        joltCrate();
+      })
+      // One small hop, then it rocks upright in its slot.
+      .to(g.position, { y: floor + 0.014, duration: 0.1, ease: 'power2.out' })
+      .to(g.rotation, { z: rest - 0.035, duration: 0.1, ease: 'power1.out' }, '<')
+      .to(g.position, { y: floor, duration: 0.11, ease: 'power2.in' })
+      .to(g.rotation, { z: rest, duration: 0.24, ease: 'back.out(2)' }, '<');
     return () => {
       tl.kill();
     };
@@ -339,15 +331,13 @@ export function Cartridge({ collection }: Props) {
       <SlideMagazine
         title={collection.title}
         date={collection.date}
-        photoCount={arriving ? fillCount : collection.photos.length}
+        photoCount={collection.photos.length}
         maxVisibleSlides={
           // Shelved magazines are read by their labels, so they skip the slide
           // instances entirely — the library is far larger than the crate.
           !inCollection
             ? 0
-            : arriving
-              ? fillCount
-              : Math.min(collection.photos.length, MAGAZINE.slotCount)
+            : Math.min(collection.photos.length, MAGAZINE.slotCount)
         }
         photos={collection.photos}
         raisedIndex={raisedIndex}

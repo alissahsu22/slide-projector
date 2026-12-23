@@ -13,6 +13,7 @@ import { preprocessImageBatch } from '../lib/images/preprocessImages';
 import type { ProcessedPhoto } from '../lib/images/types';
 import { objectUrlFor, revokeObjectUrl } from '../media/objectUrls';
 import { persistUserCollection } from '../storage/collectionService';
+import { prefersReducedMotion } from '../lib/motion';
 import { addArrivingCollection, setCreateOpen } from '../state/store';
 import { albumSlotCount } from './albumSlots';
 import { TapeLayout } from './TapeLayout';
@@ -96,6 +97,7 @@ export function CreateMagazineModal({ open }: Props) {
   const [errors, setErrors] = useState<string[]>([]);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [leavingAsTape, setLeavingAsTape] = useState(false);
   const [closing, setClosing] = useState(false);
   const [dropActive, setDropActive] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(
@@ -357,11 +359,18 @@ export function CreateMagazineModal({ open }: Props) {
         })),
       });
       setClosing(true);
-      addArrivingCollection(collection);
-      window.setTimeout(() => {
-        setCreateOpen(false);
-        setClosing(false);
-      }, 180);
+      setLeavingAsTape(true);
+      // The cassette drops off the screen first, then the tape falls into the
+      // crate from above.
+      window.setTimeout(
+        () => {
+          addArrivingCollection(collection);
+          setCreateOpen(false);
+          setClosing(false);
+          setLeavingAsTape(false);
+        },
+        prefersReducedMotion() ? 180 : 420,
+      );
     } catch {
       setSaving(false);
       setFieldError("Couldn't save this tape on this device. Try again.");
@@ -382,6 +391,7 @@ export function CreateMagazineModal({ open }: Props) {
   return (
     <TapeLayout
       closing={closing}
+      dropOut={leavingAsTape}
       heading="Make a tape"
       titleId={titleId}
       dropActive={dropActive}
