@@ -1226,7 +1226,7 @@ canvas {
   display: grid;
   place-items: center;
   padding: 1.5rem;
-  background: rgba(20, 13, 8, 0.44);
+  background: rgba(20, 13, 8, 0.5);
   /* No fade-in: the boot screen in index.html is already dark, so fading from
      transparent would flash the bare scene through it. */
   backdrop-filter: blur(8px);
@@ -1784,8 +1784,24 @@ canvas {
   overflow: hidden auto;
   align-items: normal;
   animation: tape-fade 0.25s ease both;
-  background: rgba(20, 13, 8, 0.58);
-  backdrop-filter: blur(10px);
+  background: rgba(20, 13, 8, 0.5);
+  backdrop-filter: blur(8px);
+}
+
+/* Straight from the cover: that one hands its backdrop over in the same frame, so
+   the room neither flashes nor darkens twice. */
+.tape-overlay.is-dropping {
+  animation: none;
+}
+
+.intro.is-handing-over {
+  background: none;
+  backdrop-filter: none;
+  opacity: 1;
+}
+
+.is-handing-over .intro-content {
+  z-index: 1;
 }
 
 @keyframes tape-fade {

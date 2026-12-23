@@ -91,6 +91,75 @@ export type LooseTapeFrame = {
   time: number;
 };
 
+/** Pixels per unit on the printed film; enough for a retina screen. */
+const PRINT = 12;
+
+type Print = { front: HTMLCanvasElement; back: HTMLCanvasElement; loaded: number };
+const prints: Print[] = [];
+
+/**
+ * Prints both sides of a strip flat, once. Each frame then only bends this
+ * picture, so the photos and holes can't shimmer as they slide.
+ */
+function printStrip(strip: number, length: number, photos: HTMLImageElement[]): Print {
+  const loaded = photos.filter((photo) => photo.naturalWidth > 0).length;
+  const cached = prints[strip];
+  if (cached && cached.loaded === loaded) return cached;
+  const leftward = Boolean(STRIPS[strip]?.leftward);
+  const tall = SWEEP_Y * 2;
+  const side = (look: typeof FRONT | typeof BACK) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(length * PRINT);
+    canvas.height = Math.ceil(tall * PRINT);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return canvas;
+    ctx.scale(PRINT, PRINT);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.fillStyle = look.film;
+    ctx.fillRect(0, 0, length, tall);
+    const across = (v: number) => ((v + 1) / 2) * tall;
+    if (look.frame) {
+      const top = across(FRAME_ROW[0]);
+      const height = across(FRAME_ROW[1]) - top;
+      for (let m = 0; m * FRAME_EVERY < length; m++) {
+        const x = m * FRAME_EVERY;
+        ctx.fillStyle = look.frame;
+        ctx.fillRect(x, top, FRAME_LENGTH, height);
+        const photo = photos[(m + strip * 5) % photos.length];
+        if (!photo?.naturalWidth) continue;
+        // Cover the frame, keeping the middle of the photo.
+        const w = Math.min(photo.naturalWidth, (photo.naturalHeight * FRAME_LENGTH) / height);
+        const h = (w * height) / FRAME_LENGTH;
+        ctx.save();
+        ctx.translate(leftward ? x + FRAME_LENGTH : x, top);
+        if (leftward) ctx.scale(-1, 1);
+        ctx.drawImage(
+          photo,
+          (photo.naturalWidth - w) / 2,
+          (photo.naturalHeight - h) / 2,
+          w,
+          h,
+          0,
+          0,
+          FRAME_LENGTH,
+          height,
+        );
+        ctx.restore();
+      }
+    }
+    ctx.fillStyle = look.hole;
+    for (const [v0, v1] of HOLE_ROWS) {
+      for (let x = 0; x < length; x += HOLE_EVERY) {
+        ctx.fillRect(x, across(v0), HOLE_LENGTH, across(v1) - across(v0));
+      }
+    }
+    return canvas;
+  };
+  const made = { front: side(FRONT), back: side(BACK), loaded };
+  prints[strip] = made;
+  return made;
+}
+
 export function drawLooseTape(
   ctx: CanvasRenderingContext2D,
   photos: HTMLImageElement[],
@@ -104,124 +173,101 @@ export function drawLooseTape(
   PATHS.forEach((path, strip) => {
     const last = path.length - 1;
     const visible = last * (1 - reeled);
-    if (visible < 1) return;
+    if (visible < 0.5) return;
+    const print = printStrip(strip, last, photos);
+    const leftward = Boolean(STRIPS[strip]?.leftward);
     const origin = path[0] as Point;
     // Pulling on the strip draws its loops in a little as it goes.
     const tighten = 1 - reeled * 0.35;
-    const points: Point[] = [];
-    for (let i = 0; i < visible + 1; i++) {
-      const s = Math.min(i, visible);
+    /** Where the strip is, `s` along from the cassette. */
+    const at = (s: number): Point => {
       const [px, py] = along(path, s);
       const drift = (s / last) * 0.9;
-      points.push([
+      return [
         origin[0] + (px - origin[0]) * tighten + Math.sin(time * 0.8 + s * 0.03 + strip * 2) * drift,
         origin[1] + (py - origin[1]) * tighten + Math.cos(time * 0.6 + s * 0.03 + strip * 2) * drift,
-      ]);
-    }
+      ];
+    };
     // How far the film itself has slid, so its frames travel in with it.
     const slid = last * reeled;
-
-    const isBack = (i: number) => {
-      const a = points[i - 1];
-      const b = points[i];
-      return a && b ? (b[0] - a[0]) * SWEEP_Y - (b[1] - a[1]) * SWEEP_X > 0 : false;
+    /** Which side faces us at `s`: its sign is the side, and zero is a fold. */
+    const facing = (s: number) => {
+      const [ax, ay] = at(Math.max(0, s - 0.5));
+      const [bx, by] = at(Math.min(visible, s + 0.5));
+      return (bx - ax) * SWEEP_Y - (by - ay) * SWEEP_X;
     };
-    /** Adds a patch of the strip, from `s0` to `s1` along and `v0` to `v1` across. */
-    const patch = (s0: number, s1: number, v0: number, v1: number) => {
-      const steps = Math.max(1, Math.ceil(s1 - s0));
-      for (let k = 0; k <= steps; k++) {
-        const [px, py] = along(points, s0 + ((s1 - s0) * k) / steps);
-        if (k === 0) ctx.moveTo(px + SWEEP_X * v0, py + SWEEP_Y * v0);
-        else ctx.lineTo(px + SWEEP_X * v0, py + SWEEP_Y * v0);
-      }
-      for (let k = steps; k >= 0; k--) {
-        const [px, py] = along(points, s0 + ((s1 - s0) * k) / steps);
-        ctx.lineTo(px + SWEEP_X * v1, py + SWEEP_Y * v1);
-      }
+
+    // Split where the strip turns over, at the exact spot rather than the
+    // nearest step, so folds glide instead of ticking along.
+    const folds = [0];
+    let previous = facing(0);
+    for (let s = 1; s < visible; s++) {
+      const next = facing(s);
+      if (previous > 0 !== next > 0) folds.push(s - 1 + previous / (previous - next));
+      previous = next;
+    }
+    folds.push(visible);
+
+    // A face ends before the strip can cross itself, so later faces simply lie
+    // on earlier ones.
+    for (let f = 1; f < folds.length; f++) {
+      const from = folds[f - 1] as number;
+      const to = folds[f] as number;
+      if (to - from < 0.01) continue;
+      const photoSide = facing((from + to) / 2) > 0 !== leftward;
+      const picture = photoSide ? print.front : print.back;
+      const steps: number[] = [from];
+      for (let s = Math.floor(from) + 1; s < to; s++) steps.push(s);
+      steps.push(to);
+      const spots = steps.map(at);
+
+      // Plain film underneath, so slices meet over the same colour.
+      ctx.beginPath();
+      for (const [px, py] of spots) ctx.lineTo(px - SWEEP_X, py - SWEEP_Y);
+      for (const [px, py] of [...spots].reverse()) ctx.lineTo(px + SWEEP_X, py + SWEEP_Y);
       ctx.closePath();
-    };
-    /** Fills a row of evenly spaced patches, cut off at the ends of this face. */
-    const row = (
-      from: number,
-      to: number,
-      every: number,
-      length: number,
-      [v0, v1]: readonly [number, number],
-      color: string,
-    ) => {
-      ctx.beginPath();
-      for (let m = Math.floor((from + slid) / every) * every; m < to + slid; m += every) {
-        const s0 = Math.max(from, m - slid);
-        const s1 = Math.min(to, m + length - slid);
-        if (s1 > s0) patch(s0, s1, v0, v1);
-      }
-      ctx.fillStyle = color;
+      ctx.fillStyle = photoSide ? FRONT.film : BACK.film;
       ctx.fill();
-    };
 
-    /** Prints the photos into the frames, a thin slice at a time so they bend. */
-    const print = (from: number, to: number) => {
-      const leftward = STRIPS[strip]?.leftward;
-      const tall = FRAME_ROW[1] - FRAME_ROW[0];
-      for (let m = Math.floor((from + slid) / FRAME_EVERY); m * FRAME_EVERY < to + slid; m++) {
-        const photo = photos[(m + strip * 5) % photos.length];
-        if (!photo?.naturalWidth) continue;
-        const start = m * FRAME_EVERY - slid;
-        // Cover the frame, keeping the middle of the photo.
-        const shape = FRAME_LENGTH / (tall * SWEEP_Y);
-        const w = Math.min(photo.naturalWidth, photo.naturalHeight * shape);
-        const h = w / shape;
-        const left = (photo.naturalWidth - w) / 2;
-        const top = (photo.naturalHeight - h) / 2;
-        for (let s = Math.max(from, start); s < Math.min(to, start + FRAME_LENGTH); s++) {
-          const end = Math.min(s + 1, to, start + FRAME_LENGTH);
-          const [ax, ay] = along(points, s);
-          const [bx, by] = along(points, end);
-          const cut = w / FRAME_LENGTH;
-          const sx = leftward ? left + w - (end - start) * cut : left + (s - start) * cut;
-          const [ox, oy, dx, dy] = leftward ? [bx, by, ax - bx, ay - by] : [ax, ay, bx - ax, by - ay];
-          ctx.save();
-          ctx.transform(dx, dy, SWEEP_X * tall, SWEEP_Y * tall, ox + SWEEP_X * FRAME_ROW[0], oy + SWEEP_Y * FRAME_ROW[0]);
-          // A hair wider than its slot, so no seams show between slices.
-          ctx.drawImage(photo, sx, top, Math.max(0.5, (end - s) * cut), h, 0, 0, 1.06, 1);
-          ctx.restore();
-        }
+      for (let k = 1; k < steps.length; k++) {
+        const s0 = steps[k - 1] as number;
+        const s1 = steps[k] as number;
+        const [ax, ay] = spots[k - 1] as Point;
+        const [bx, by] = spots[k] as Point;
+        // Each slice runs a hair under the next, so no seams show.
+        const more = k < steps.length - 1 ? 0.35 : 0;
+        const span = s1 - s0;
+        const sx = (s0 + slid) * PRINT;
+        const sw = Math.min(picture.width - sx, (span + more) * PRINT);
+        if (sw <= 0) continue;
+        ctx.save();
+        ctx.transform(
+          (bx - ax) / span,
+          (by - ay) / span,
+          SWEEP_X * 2,
+          SWEEP_Y * 2,
+          ax - SWEEP_X,
+          ay - SWEEP_Y,
+        );
+        ctx.drawImage(picture, sx, 0, sw, picture.height, 0, 0, sw / PRINT, 1);
+        ctx.restore();
       }
-    };
 
-    // Drawn a face at a time. A face ends where the strip turns over, which is
-    // before it can cross itself, so later faces simply lie on earlier ones.
-    let from = 0;
-    for (let i = 1; i < points.length; i++) {
-      if (i + 1 < points.length && isBack(i + 1) === isBack(i)) continue;
-      const photoSide = isBack(i) !== Boolean(STRIPS[strip]?.leftward);
-      const look = photoSide ? FRONT : BACK;
-      ctx.beginPath();
-      patch(from, i, -1, 1);
-      ctx.fillStyle = look.film;
-      ctx.fill();
-      if (look.frame) {
-        row(from, i, FRAME_EVERY, FRAME_LENGTH, FRAME_ROW, look.frame);
-        print(from, i);
-      }
-      for (const holes of HOLE_ROWS) row(from, i, HOLE_EVERY, HOLE_LENGTH, holes, look.hole);
       ctx.beginPath();
       for (const v of [-1, 1]) {
-        for (let k = from; k <= i; k++) {
-          const [px, py] = points[k] as Point;
-          if (k === from) ctx.moveTo(px + SWEEP_X * v, py + SWEEP_Y * v);
+        spots.forEach(([px, py], k) => {
+          if (k === 0) ctx.moveTo(px + SWEEP_X * v, py + SWEEP_Y * v);
           else ctx.lineTo(px + SWEEP_X * v, py + SWEEP_Y * v);
-        }
+        });
       }
-      if (i === points.length - 1) {
-        const [px, py] = points[i] as Point;
+      if (f === folds.length - 1) {
+        const [px, py] = spots[spots.length - 1] as Point;
         ctx.moveTo(px - SWEEP_X, py - SWEEP_Y);
         ctx.lineTo(px + SWEEP_X, py + SWEEP_Y);
       }
-      ctx.strokeStyle = look.edge;
+      ctx.strokeStyle = photoSide ? FRONT.edge : BACK.edge;
       ctx.lineWidth = 0.35;
       ctx.stroke();
-      from = i;
     }
   });
   ctx.restore();

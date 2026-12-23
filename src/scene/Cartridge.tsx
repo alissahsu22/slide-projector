@@ -47,7 +47,7 @@ const MAX_ARC = 0.05;
 /** A new tape falls into the crate from just above the frame, leaning a little. */
 const DROP_HEIGHT = 0.46;
 const DROP_LEAN = -0.3;
-const DROP_DELAY = 0.15;
+const DROP_DELAY = 0.25;
 
 const _euler = new THREE.Euler();
 const _quat = new THREE.Quaternion();
@@ -161,6 +161,14 @@ export function Cartridge({ collection }: Props) {
       land();
       return;
     }
+    // It waits above the frame, where culling would skip it and leave its label
+    // and photos to upload halfway through the fall. Draw it from the start.
+    const culled: THREE.Object3D[] = [];
+    g.traverse((part) => {
+      if (!part.frustumCulled) return;
+      part.frustumCulled = false;
+      culled.push(part);
+    });
     const floor = handle.home.y;
     const rest = handle.home.rz;
     const tl = gsap.timeline({ delay: DROP_DELAY, onComplete: land });
@@ -177,6 +185,7 @@ export function Cartridge({ collection }: Props) {
       .to(g.rotation, { z: rest, duration: 0.24, ease: 'back.out(2)' }, '<');
     return () => {
       tl.kill();
+      for (const part of culled) part.frustumCulled = true;
     };
   }, [arriving, collection.id]);
 

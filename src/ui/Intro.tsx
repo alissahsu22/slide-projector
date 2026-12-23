@@ -8,7 +8,7 @@ import { CassetteArt } from './CassetteArt';
 import { coverPackRadius } from './coverPack';
 import { filmPhotos } from './filmPhotos';
 import { drawLooseTape } from './looseTape';
-import { setTapeDropping, tipPose } from './tapeTumble';
+import { isTapeDropping, setTapeDropping, tipPose } from './tapeTumble';
 import { useDialogFocus } from './useDialogFocus';
 
 /** Matches the `.intro.is-leaving` opacity transition in index.css. */
@@ -16,6 +16,10 @@ const LEAVE_MS = 450;
 
 /** Seconds the loose tape takes to wind back in. */
 const REEL_S = 1.5;
+/** Tipping past its end, and the fall that follows. */
+const TIP_OVER_S = 0.36;
+const FALL_S = 0.45;
+const DRIFT_S = 0.07;
 
 type Choice = 'tape' | 'look';
 
@@ -33,6 +37,7 @@ export function Intro() {
   const entered = useExperience((s) => s.entered);
   const [leaving, setLeaving] = useState(false);
   const [reeling, setReeling] = useState(false);
+  const [handingOver, setHandingOver] = useState(false);
   const contentRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const cassetteRef = useRef<HTMLDivElement>(null);
@@ -133,6 +138,24 @@ export function Intro() {
       state.y = pose.y + pan * Math.min(1, tip.deg / 90);
       state.deg = pose.deg;
     };
+    // Leaves the edge at the speed it was tipping, then gravity takes over, so
+    // there is no hitch between the two.
+    const fall = { t: 0 };
+    const spin = (3 * 35) / TIP_OVER_S;
+    const edge = tipPose(125, w, h);
+    const before = tipPose(124, w, h);
+    const vx = (edge.x - before.x) * spin * follow;
+    const vy = (edge.y - before.y) * spin;
+    const gravity = (2 * (clientHeight + w - vy * FALL_S)) / FALL_S ** 2;
+    const drop = () => {
+      const { t } = fall;
+      // The sideways push dies off quickly, which keeps it in frame.
+      state.x = edge.x * follow + vx * DRIFT_S * (1 - Math.exp(-t / DRIFT_S));
+      state.y = edge.y + pan + vy * t + (gravity * t * t) / 2;
+      state.deg = 125 + spin * t;
+    };
+    // Have the next screen's code in hand before the cassette leaves this one.
+    void import('./CreateMagazineModal');
     if (!isMusicMuted()) playRewindClacks(16, REEL_S * 1000);
     setReeling(true);
     const tl = gsap.timeline();
@@ -143,17 +166,16 @@ export function Intro() {
       // Rocks on its end, then goes over the edge.
       .to(tip, { deg: 86, duration: 0.09, ease: 'power1.out', onUpdate: place })
       .to(tip, { deg: 90, duration: 0.09, ease: 'power1.in', onUpdate: place })
-      .to(tip, { deg: 125, duration: 0.36, ease: 'power2.in', onUpdate: place }, '+=0.06')
+      .to(tip, { deg: 125, duration: TIP_OVER_S, ease: 'power2.in', onUpdate: place }, '+=0.06')
       .addLabel('fall')
-      .to(state, { y: `+=${clientHeight + w}`, duration: 0.5, ease: 'power1.in' }, 'fall')
-      .to(state, { x: `+=${w * 0.12}`, deg: 215, duration: 0.5, ease: 'none' }, 'fall')
+      .to(fall, { t: FALL_S, duration: FALL_S, ease: 'none', onUpdate: drop }, 'fall')
       .call(
         () => {
           setTapeDropping(true);
           enter('tape');
         },
         undefined,
-        'fall+=0.3',
+        `fall+=${FALL_S * 0.7}`,
       );
   }
 
@@ -191,7 +213,9 @@ export function Intro() {
     // the new-tape dialog has somewhere sensible to return to.
     window.requestAnimationFrame(() => {
       focusRoom();
-      if (choice === 'tape') setCreateOpen(true);
+      if (choice !== 'tape') return;
+      setHandingOver(isTapeDropping());
+      setCreateOpen(true);
     });
   }
 
@@ -237,7 +261,7 @@ export function Intro() {
   if (!shown) return null;
 
   return (
-    <div className={`intro ${leaving ? 'is-leaving' : ''} ${reeling ? 'is-reeling' : ''}`}>
+    <div className={`intro ${leaving ? 'is-leaving' : ''} ${reeling ? 'is-reeling' : ''} ${handingOver ? 'is-handing-over' : ''}`}>
       <canvas ref={canvasRef} className="intro-tape" aria-hidden="true" />
       <div
         ref={contentRef}

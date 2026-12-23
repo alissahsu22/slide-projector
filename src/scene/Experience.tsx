@@ -6,9 +6,9 @@ import { swipedRecently } from '../experience/crateScroll';
 import { exitCuration } from '../experience/curation';
 import { dragReleasedRecently } from '../experience/drag';
 import { CATALOG_CAM, fitPoseToAspect, TABLE_TOP } from '../experience/layout';
-import { getState, setCrateSelected } from '../state/store';
+import { getState, setCrateSelected, useExperience } from '../state/store';
 import { ExperienceFrame } from '../ui/SceneFallback';
-import { canUseWebGL, markSceneReady, markWebGLFailed } from '../ui/sceneStatus';
+import { canUseWebGL, markSceneReady, markWebGLFailed, useSceneReady } from '../ui/sceneStatus';
 import { CameraController } from './CameraController';
 import { CartridgeCrate } from './CartridgeCrate';
 import { CrateScroll } from './CrateScroll';
@@ -20,6 +20,28 @@ import { ProjectionScreen } from './ProjectionScreen';
 import { Projector } from './Projector';
 import { Room } from './Room';
 import { VoidMist } from './VoidMist';
+
+/** Long enough for late textures and the camera to settle before the room rests. */
+const REST_AFTER_MS = 1500;
+
+/**
+ * True while a full-screen cover is over the loaded room. Rendering it, and
+ * blurring it again, on every frame would fight the cassette's animation.
+ */
+function useRoomResting(): boolean {
+  const covered = useExperience((s) => !s.entered || s.createOpen);
+  const ready = useSceneReady();
+  const [resting, setResting] = useState(false);
+  useEffect(() => {
+    if (!covered || !ready) return;
+    const timer = window.setTimeout(() => setResting(true), REST_AFTER_MS);
+    return () => {
+      window.clearTimeout(timer);
+      setResting(false);
+    };
+  }, [covered, ready]);
+  return resting && covered;
+}
 
 /** Mounts only once everything in its Suspense boundary has loaded. */
 function SceneReady() {
@@ -34,6 +56,8 @@ export function Experience() {
     return bad;
   });
 
+  const resting = useRoomResting();
+
   return (
     <ExperienceFrame
       failed={failed}
@@ -43,6 +67,7 @@ export function Experience() {
       }}
     >
     <Canvas
+      frameloop={resting ? 'demand' : 'always'}
       shadows="soft"
       dpr={[1, 1.6]}
       gl={{
